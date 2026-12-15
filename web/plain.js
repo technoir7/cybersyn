@@ -199,12 +199,55 @@
       box.appendChild(b);
     }
   }
+  // The story is typed out line by line, like a terminal printing as events arrive. Lines already
+  // printed stay; only new ones are queued, so the 1 s poll never restarts a line.
+  const CHARS_PER_TICK = 5;   // about 300 characters a second: brisk, but each line is readable as it lands
+  let typedPart = null;
+  let typed = 0;              // story lines handed to the typer for typedPart
+  const queue = [];
+  const cursor = el('span', 'cursor', '');
+  cursor.setAttribute('aria-hidden', 'true');
+  function typeStory(s) {
+    const list = $('story');
+    if (typedPart !== part) {
+      typedPart = part;
+      typed = 0;
+      queue.length = 0;
+      list.replaceChildren();
+    }
+    if (!s.length) {
+      if (!list.children.length) list.appendChild(el('li', 'empty', 'Nothing in this part of the run yet.'));
+      return;
+    }
+    if (typed === 0) list.replaceChildren();
+    for (const x of s.slice(typed)) {
+      const li = el('li', x.kind, '');
+      li.dataset.text = x.text;
+      li.setAttribute('aria-label', x.text);   // screen readers get the whole line at once
+      list.appendChild(li);
+      queue.push(li);
+    }
+    typed = s.length;
+  }
+  setInterval(() => {
+    const li = queue[0];
+    if (!li) return;
+    const full = li.dataset.text;
+    const list = $('story');
+    const atEnd = list.parentElement.scrollTop + list.parentElement.clientHeight >= list.parentElement.scrollHeight - 40;
+    li.textContent = full.slice(0, li.textContent.length + CHARS_PER_TICK);
+    li.appendChild(cursor);
+    if (li.textContent.length >= full.length) {
+      li.textContent = full;
+      queue.shift();
+      (queue[0] || li).appendChild(cursor);
+    }
+    if (atEnd) list.parentElement.scrollTop = list.parentElement.scrollHeight;
+  }, 16);
+
   function render() {
     tabs();
-    const s = story(events, part);
-    const list = $('story');
-    list.replaceChildren(...s.map((x) => el('li', x.kind, x.text)));
-    if (!s.length) list.appendChild(el('li', 'empty', 'Nothing in this part of the run yet.'));
+    typeStory(story(events, part));
 
     const mem = $('memory');
     mem.replaceChildren();
