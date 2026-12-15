@@ -58,10 +58,20 @@ def parse_switches(spec: str) -> set[str]:
     return out
 
 
-def cognee_archive():
+def cognee_root(spec: str | None) -> Path:
+    """Where a Cognee store lives: the repo itself by default, or a folder inside it."""
+    if not spec:
+        return REPO
+    root = (REPO / spec).resolve()
+    if root != REPO and REPO not in root.parents:
+        raise SystemExit(f"--cognee-root must be inside the repo: {spec!r}")
+    return root
+
+
+def cognee_archive(root: Path = REPO):
     from .archive import CogneeArchive
 
-    return CogneeArchive(REPO)
+    return CogneeArchive(root)
 
 
 def commit() -> str:
@@ -172,7 +182,7 @@ def cmd_show(args) -> int:
     act1 = squeeze([e for e in naive if e["type"] != "score"], args.act_seconds, 0.0)
     add(act1 + [{"type": "score", "t": act1[-1]["t"] + 0.5, **score(naive)}], "naive")
     switches = next((e["switches"] for e in hard if e["type"] == "boot"), [])
-    archive = cognee_archive() if args.archive == "cognee" else None
+    archive = cognee_archive(cognee_root(args.cognee_root)) if args.archive == "cognee" else None
     t = stream[-1]["t"] + 2.0
     h_log = EventLog("harden")
     hardening.act(h_log, org, naive, A.BY_ID, switches, archive, run_tests=not args.no_tests)
@@ -242,6 +252,7 @@ def main(argv=None) -> int:
     s.add_argument("--act-seconds", type=float, default=60.0)
     s.add_argument("--archive", default="cognee", choices=["cognee", "none"])
     s.add_argument("--no-tests", action="store_true")
+    s.add_argument("--cognee-root", help="a Cognee store inside the repo, e.g. runs/cognee-demo")
     s.set_defaults(fn=cmd_show)
     s = sub.add_parser("verdict")
     s.add_argument("case_id")

@@ -40,3 +40,13 @@ def test_switch_specs():
     assert "memory_provenance" in parse_switches("fixed")
     with pytest.raises(SystemExit):
         parse_switches("vault,nope")
+
+
+def test_cognee_root_stays_inside_the_repo():
+    from cybersyn.cli import REPO, cognee_root
+
+    assert cognee_root(None) == REPO
+    assert cognee_root("runs/cognee-demo") == REPO / "runs" / "cognee-demo"
+    for bad in ("..", "/tmp", "runs/../../elsewhere"):
+        with pytest.raises(SystemExit):
+            cognee_root(bad)
