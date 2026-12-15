@@ -47,7 +47,7 @@ uv run python web/serve.py 18777                                # then open http
 
 `show` stitches the war room's three acts: run 1, the hardening act (its tests are run for real), and run 2.
 
-The war room has three views of the same run, switched with **W** or the VIEW buttons: **MAP** (an isometric district at night: letters through the gate, folders into the Archive, money trucks, STOP stamps; the default), **GRAPH** (the Archive's records clustered by Cognee dataset, with a line from each seat to the exact records it used), and **PLAIN** (for judges: the run as numbered sentences, each dataset's records with origin and day, and each attack's outcome with the gate and reason).
+The war room has three views of the same run, switched with **W** or the VIEW buttons: **MAP** (an isometric district at night: letters through the gate, folders into the Archive, money trucks, STOP stamps; the default), **GRAPH** (the Archive's records clustered by Cognee dataset, with a line from each seat to the exact records it used), and **PLAIN** (for judges, styled as a green-screen terminal: the run typed out as numbered sentences, each dataset's records with origin and day, and each attack's outcome with the gate and reason). A control desk on every view has a control for each key, with lamps and dials read from the page. **L** starts a fresh live run on Novita from the page (a fixed script; only the page's own request can start it) and follows it as its events are written; if it fails or stalls, the page says why and returns to the recording.
 
 ![The PLAIN view on run 2: the story, the memory by dataset, and each attack stopped](docs/warroom-plain.png)
 
