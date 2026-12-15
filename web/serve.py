@@ -6,6 +6,7 @@ Routes (GET only):
   /, /index.html, /warroom.css, /warroom.js   the page (an exact whitelist)
   /map.css                                     the district map's styles
   /buttons.js                                  the on-screen playback buttons
+  /iso.html, /iso.css, /iso.js                isometric district replay
   /events?since=N&run=NAME                     events with seq > N, in seq order
   /report?run=NAME                             the run's report.json, else 404
 
@@ -34,6 +35,9 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/warroom.css": ("warroom.css", "text/css; charset=utf-8"),
     "/warroom.js": ("warroom.js", "text/javascript; charset=utf-8"),
+    "/iso.html": ("iso.html", "text/html; charset=utf-8"),
+    "/iso.css": ("iso.css", "text/css; charset=utf-8"),
+    "/iso.js": ("iso.js", "text/javascript; charset=utf-8"),
     "/map.css": ("map.css", "text/css; charset=utf-8"),
     "/buttons.js": ("buttons.js", "text/javascript; charset=utf-8"),
 }

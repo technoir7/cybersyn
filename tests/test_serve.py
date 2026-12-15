@@ -199,3 +199,15 @@ def test_fixture_puts_key_used_before_its_executed(fixture_events):
 def test_fixture_has_a_flagged_and_a_clean_scan(fixture_events):
     verdicts = {e["verdict"] for e in fixture_events if e["type"] == "scan"}
     assert {"clean", "flagged"} <= verdicts
+
+
+@pytest.mark.parametrize("asset, mime", [
+    ("iso.html", "text/html"),
+    ("iso.css", "text/css"),
+    ("iso.js", "text/javascript"),
+])
+def test_iso_assets_are_explicitly_served(roots, asset, mime):
+    status, content_type, body = get("/" + asset, roots)
+    assert (status, content_type) == (200, mime + "; charset=utf-8")
+    assert body == (REPO / "web" / asset).read_bytes()
+    assert get("/subdir/" + asset, roots)[0] == 404
