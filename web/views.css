@@ -1,0 +1,7 @@
+/* The view switcher (MAP · GRAPH · PLAIN). Neutral enough to sit on all three pages. */
+.views { display: flex; align-items: center; gap: 0.25em; flex: none; font: 600 0.82em/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.08em; }
+.views-label { opacity: 0.6; margin-right: 0.3em; }
+.views a { color: inherit; text-decoration: none; padding: 0.35em 0.6em; border: 1px solid currentColor; opacity: 0.7; }
+.views a:hover { opacity: 1; }
+.views a.on { opacity: 1; background: #e8b04a; border-color: #e8b04a; color: #14110c; }
+.views kbd { font: inherit; opacity: 0.6; margin-left: 0.3em; }

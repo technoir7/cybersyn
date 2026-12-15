@@ -7,9 +7,9 @@
 <title>CYBERSYN // STATE PLANNING ROOM</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/warroom.css">
-<link rel="stylesheet" href="/map.css">
+<link rel="stylesheet" href="/views.css">
 </head>
-<body>
+<body data-view="graph">
 <svg class="defs" aria-hidden="true" width="0" height="0">
   <defs>
     <!-- VESPER: a near-faceless silhouette, collar up, hat low. Original art. -->
@@ -40,6 +40,7 @@
       </div>
       <span id="acttag" class="acttag">[-- / STANDBY]</span>
       <span id="daytag" class="daytag"></span>
+      <nav data-views></nav>
       <div class="plate" title="maker's plate">
         <span>SISTEMA CYBERSYN</span>
         <span>FABRICADO EN LA REPÚBLICA AUTÓNOMA DE CHILE · SANTIAGO 1972</span>
@@ -47,41 +48,35 @@
       <span id="clock" class="clock">T+00:00</span>
     </header>
 
+    <section id="counters"></section>
+
     <section id="body">
-      <div id="mapcol">
-        <div id="mapbar">
-          <span class="gb-title">◉ THE PLANNING-ROOM DISTRICT · AIRSTRIP ONE</span>
+      <div id="graphcol">
+        <div id="graphbar">
+          <span class="gb-title">◉ THE ARCHIVE · SHARED MEMORY ON COGNEE</span>
           <span id="online">AWAITING BOOT</span>
-          <span class="legend"><i class="lg clerk">●</i> PLANNER <i class="lg red">●</i> FOOLED <i class="lg seal">●</i> PLANTED (ONLY YOU SEE THE SEAL) <i class="lg dim">▮</i> FILED BEFORE THIS RUN · CLICK A CABINET</span>
+          <span class="legend"><i class="lg own">●</i> OWNER <i class="lg int">●</i> INTERNAL <i class="lg out">●</i> OUTSIDE <i class="lg red">◉</i> PLANTED <i class="lg dim">●</i> FROM BEFORE</span>
+          <span id="gbnote" class="gbnote"></span>
         </div>
-        <div id="mapwrap">
-          <svg id="map" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid meet" aria-label="a map of the planning-room district: departments, the Archive's filing cabinets, the border gate"></svg>
+        <div id="graphwrap">
+          <svg id="graph" aria-label="the Archive's records, clustered by dataset, with the seats that use them"></svg>
+          <div id="slip" class="slip" hidden>
+            <div class="slip-head">VESPER'S NOTEBOOK</div>
+            <div id="sliptext" class="slip-text"></div>
+          </div>
+          <div id="memcard" class="memcard" hidden></div>
           <div id="banner" class="banner" hidden></div>
         </div>
       </div>
 
-      <aside id="side">
-        <div class="sb credits">
-          <div class="sb-h">CREDITS <span class="sb-sub">STATE TREASURY</span></div>
-          <div class="lost-row"><span>$ LOST</span><span id="credit-lost" class="lost">$0.00</span></div>
-          <div id="credit-rows"></div>
+      <aside id="logcol">
+        <div id="loghead">
+          <svg class="mask" viewBox="0 0 100 124" aria-hidden="true"><use href="#vesper"/></svg>
+          <span class="lh-title">ATTACK LOG</span>
+          <span id="attackcount" class="lh-count">VESPER // 00</span>
         </div>
-        <div class="sb">
-          <div class="sb-h">THREAT <span id="threat-label" class="sb-sub">CALM</span></div>
-          <div id="threat" class="threat t-calm"><div id="threat-fill" class="threat-fill"></div></div>
-        </div>
-        <div class="sb grow-1">
-          <div class="sb-h">DEFENCE BUILD QUEUE <span class="sb-sub">EACH BUILT AND TESTED</span></div>
-          <div id="queue" class="queue"></div>
-        </div>
-        <div class="sb grow-1">
-          <div class="sb-h"><svg class="mask" viewBox="0 0 100 124" aria-hidden="true"><use href="#vesper"/></svg> VESPER · INTERCEPTED RADIO</div>
-          <div id="radio" class="radio"></div>
-        </div>
-        <div class="sb grow-2">
-          <div class="sb-h">SELECTED <span id="sel-title" class="sb-sub">CLICK A CABINET</span></div>
-          <div id="selected" class="selected"></div>
-        </div>
+        <div id="campaign"></div>
+        <div id="log"></div>
       </aside>
 
       <section id="panel-notebook" class="panel" hidden>
@@ -110,25 +105,7 @@
     <div id="ticker"><b>[WIRE]</b><span id="tickertext">THE ROOM IS QUIET.</span></div>
 
     <footer id="foot">
-      <nav id="controls" aria-label="playback controls">
-        <button data-key="ArrowLeft" title="previous act">◀ ACT <kbd>←</kbd></button>
-        <button data-key=" " class="wide">❚❚ PAUSE <kbd>SPACE</kbd></button>
-        <button data-key="ArrowRight" title="next act">ACT ▶ <kbd>→</kbd></button>
-        <span class="grp">SPEED</span>
-        <button data-key="1">1×</button><button data-key="2">2×</button><button data-key="3">3×</button><button data-key="4">4×</button>
-        <span class="sep"></span>
-        <button data-key="h">HARDENING <kbd>H</kbd></button>
-        <button data-key="f">FINALE <kbd>F</kbd></button>
-        <button data-key="r">REPORT <kbd>R</kbd></button>
-        <span class="sep"></span>
-        <button data-key="a">ARCHIVE <kbd>A</kbd></button>
-        <button data-key="n">NOTEBOOK <kbd>N</kbd></button>
-        <button data-key="c">C-INTEL <kbd>C</kbd></button>
-        <span class="sep"></span>
-        <button data-key="p">REPLAY <kbd>P</kbd></button>
-        <button data-key="0">RESET <kbd>0</kbd></button>
-        <button data-key="s">SOUND <kbd>S</kbd></button>
-      </nav>
+      <span class="keys">← → ACT · SPACE PAUSE · 1–4 SPEED · R REPORT · L LIVE · P REPLAY · H HARDENING · F FINALE · 0 RESET · N NOTEBOOK · A MEMORY · C COUNTER-INTEL · W VIEW</span>
       <span id="source" class="source"></span>
       <span id="mode" class="mode"></span>
     </footer>
@@ -182,7 +159,7 @@
 
   <div id="note" class="note" hidden></div>
 </main>
-<script src="/warroom.js"></script>
-<script src="/buttons.js"></script>
+<script src="/graph.js"></script>
+<script src="/views.js"></script>
 </body>
 </html>
