@@ -56,6 +56,8 @@ STATIC_FILES = {
     "/views.css": ("views.css", "text/css; charset=utf-8"),
     "/views.js": ("views.js", "text/javascript; charset=utf-8"),
     "/live.js": ("live.js", "text/javascript; charset=utf-8"),
+    "/desk.css": ("desk.css", "text/css; charset=utf-8"),
+    "/desk.js": ("desk.js", "text/javascript; charset=utf-8"),
 }
 # The page makes no outside requests; the policy makes that a rule, not a habit.
 CSP = (

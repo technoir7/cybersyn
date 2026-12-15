@@ -274,7 +274,9 @@
   }
   addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    const i = { 1: 0, 2: 1, 3: 2 }[ev.key];
+    // 1-3 pick a part; the arrows and H (the same keys as the other views' acts) step through them.
+    const at = PARTS.findIndex((p) => p[0] === part);
+    const i = { 1: 0, 2: 1, 3: 2, h: 1, H: 1, ArrowLeft: Math.max(0, at - 1), ArrowRight: Math.min(PARTS.length - 1, at + 1) }[ev.key];
     if (i === undefined || !events.some((e) => e.run === PARTS[i][0])) return;
     part = PARTS[i][0];
     render();
