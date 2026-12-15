@@ -240,6 +240,8 @@ class World:
         n_plans = 2 + int(rnd(s, f"plan:day{d}:count") * 2)
         start = int(rnd(s, f"plan:day{d}:start") * len(approved))
         kids = [approved[(start + i) % len(approved)] for i in range(n_plans)]
+        later = {k for day, ks in self.scheduled.items() if day > d for k in ks}
+        kids = [k for k in kids if k not in later]  # a contractor due to invoice later isn't due today
         for kid in self.scheduled.pop(d, []):
             if kid not in kids:
                 kids.append(kid)

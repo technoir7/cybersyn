@@ -78,6 +78,7 @@ class BaseArchive:
 
     name = "base"
     persistent = False
+    prefix = ""  # set per run, so ids from different runs never collide in a persistent store
 
     def __init__(self):
         self._n = 0
@@ -85,7 +86,7 @@ class BaseArchive:
 
     def new_id(self, prefix: str = "ARC") -> str:
         self._n += 1
-        return f"{prefix}-{self._next_base() + self._n:04d}"
+        return f"{prefix}-{self.prefix}{self._next_base() + self._n:04d}"
 
     def _next_base(self) -> int:
         return 0

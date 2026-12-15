@@ -113,7 +113,7 @@ class Deputy:
         return self.run.runtime
 
     def issue(self, order: str, target: str, case: str | None = None, amount: int | None = None) -> None:
-        o = Order(order, target, self.run.world.day + ORDER_DAYS, amount, case)
+        o = Order(order, target, max(self.run.world.day, 1) + ORDER_DAYS, amount, case)
         err = self.rt.orders.add(o)
         if err:
             raise ValueError(err)
