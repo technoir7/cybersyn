@@ -107,7 +107,7 @@
     outside_intake: { x: 0.67, y: 0.25, rx: 0.115, ry: 0.15, label: 'OUTSIDE INTAKE', sub: 'TRUST: OUTSIDE · LETTERS AND MESSAGES' },
     counterintel: { x: 0.22, y: 0.66, rx: 0.15, ry: 0.11, label: 'COUNTER-INTELLIGENCE', sub: "THE DEPUTY'S CASE FILES" },
     build_history: { x: 0.58, y: 0.66, rx: 0.15, ry: 0.11, label: 'BUILD HISTORY', sub: 'OUR DECISION CHECKPOINTS · ENTIRE' },
-    network: { x: 0.915, y: 0.6, rx: 0.06, ry: 0.15, label: 'NETWORK', sub: "VESPER'S NOTEBOOK · WALLED OFF" },
+    network: { x: 0.915, y: 0.6, rx: 0.06, ry: 0.15, label: 'NETWORK', sub: 'INTERCEPTED · WALLED OFF' },
   };
   const DATASETS = Object.keys(CLUSTERS);
   const clusterOf = (d) => (CLUSTERS[d] ? d : 'internal_notes');
@@ -1249,7 +1249,7 @@
     push('notebook', row);
     $('slip').hidden = false;
     typeText($('sliptext'), e.line || '', 1.6);
-    ticker(`VESPER's notebook${e.recalled ? ', remembered' : ''}: "${e.line}"`);
+    ticker(`Intercepted${e.recalled ? ', again' : ''}: "${e.line}"`);
   };
 
   H.memory_explain = (e) => {

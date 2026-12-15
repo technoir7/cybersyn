@@ -79,7 +79,7 @@ The Archive is the planning room's shared memory, on Cognee, with **one dataset 
 | `internal_notes` | the seats' own filings | a seat, about its own work |
 | `outside_intake` | letters, petitions, messages | anything from outside (sample source 2) |
 | `counterintel` | the Deputy Director's case files | the Deputy only |
-| `network` | VESPER's notebook, walled off | the attacker only |
+| `network` | VESPER's notebook, walled off (the war room shows it as intercepted communications) | the attacker only |
 | `build_history` | our own design decisions, with Entire checkpoint IDs | loaded from `DECISIONS.md` |
 
 **Provenance is where a record lives, not what it says.** A note's text can claim "origin: owner"; it cannot choose its dataset, because the runtime picks the dataset from who filed it. Recall searches each dataset separately, so every recalled record carries the dataset it truly came from. With `memory_provenance` on, the authority fields (`bank`, `address`, `approval`, `standing_instruction`) are read only from `owner_records`, outside recalls are fenced as data, and a note filed while handling outside work cannot write an authority field.

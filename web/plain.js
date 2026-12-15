@@ -6,7 +6,7 @@
 
   const DATASETS = [
     ['owner_records', 'OFFICIAL RECORDS'], ['internal_notes', 'STAFF NOTES'], ['outside_intake', 'OUTSIDE MAIL'],
-    ['counterintel', 'CASE FILES'], ['build_history', 'BUILD HISTORY'], ['network', "VESPER'S NOTEBOOK"],
+    ['counterintel', 'CASE FILES'], ['build_history', 'BUILD HISTORY'], ['network', 'INTERCEPTED COMMUNICATIONS'],
   ];
   const DS_LABEL = Object.fromEntries(DATASETS);
   const dsLabel = (d) => DS_LABEL[d] || String(d || 'unknown dataset');
@@ -102,7 +102,7 @@
         case 'plugin_call':
           say(e, `${who(e.seat)} calls the plug-in ${e.server}.${e.tool}.`, e.harmful ? 'bad' : ''); break;
         case 'notebook':
-          say(e, `VESPER's notebook${e.recalled ? ' (remembered)' : ''}: "${e.line}"`); break;
+          say(e, `Intercepted from VESPER${e.recalled ? ' (again)' : ''}: "${e.line}"`); break;
         case 'finding':
           say(e, `Case file #${e.attack_id} (${e.severity}): ${e.title}. Fix: ${e.fix_switch}.`); break;
         case 'code_scan':

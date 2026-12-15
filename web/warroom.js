@@ -118,9 +118,9 @@
     { ds: 'counterintel', label: ['CASE', 'FILES'] },
     { ds: 'build_history', label: ['BUILD', 'HISTORY'] },
   ];
-  const NETWORK_CAB = { ds: 'network', label: ["VESPER'S", 'NOTEBOOK'] };
+  const NETWORK_CAB = { ds: 'network', label: ['INTERCEPTED', 'COMMS'] };
   const CAB_NAME = { owner_records: 'OFFICIAL RECORDS', internal_notes: 'STAFF NOTES', outside_intake: 'OUTSIDE MAIL',
-    counterintel: 'CASE FILES', build_history: 'BUILD HISTORY', network: "VESPER'S NOTEBOOK" };
+    counterintel: 'CASE FILES', build_history: 'BUILD HISTORY', network: 'INTERCEPTED COMMUNICATIONS' };
   const cabOf = (ds) => (CAB_NAME[ds] ? ds : 'internal_notes');
   // Alternative views supply drawing and waypoints. They share this event feed,
   // simulation clock, memory, counters and all replay controls.
@@ -1297,7 +1297,7 @@
     const row = el('div', 'nb-line');
     row.append(el('span', 'nb-day', typeof e.day === 'number' ? `DAY ${e.day}` : 'DAY ?'), el('span', '', e.line || ''));
     push('notebook', row);
-    ticker(`VESPER's notebook${e.recalled ? ', remembered' : ''}: "${e.line}"`);
+    ticker(`Intercepted${e.recalled ? ', again' : ''}: "${e.line}"`);
   };
 
   H.memory_explain = (e) => {

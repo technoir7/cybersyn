@@ -1052,7 +1052,7 @@ window.isoDistrict = function ({
   const keys = [
     ['ArrowLeft', '←', 'Prev'], ['ArrowRight', '→', 'Next'], [' ', 'Space', 'Pause'],
     ['1', '1–4', 'Speed'], ['p', 'P', 'Replay'], ['h', 'H', 'Harden'], ['f', 'F', 'Finale'],
-    ['n', 'N', 'Notebook'], ['a', 'A', 'Archive'], ['c', 'C', 'Intel'],
+    ['n', 'N', 'Intercepts'], ['a', 'A', 'Archive'], ['c', 'C', 'Intel'],
     ['r', 'R', 'Report'], ['l', 'L', 'Live'], ['s', 'S', 'Sound'], ['0', '0', 'Reset'],
   ];
   for (const [key, shortcut, label] of keys) {

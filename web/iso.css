@@ -243,7 +243,7 @@ kbd {
 #channel { color: var(--dim); }
 .r-head, .r-line:not(:first-child), .crow:not(:nth-child(1),:nth-child(3)) { display: none; }
 .r-body, #radio:empty::before { font-size: 1.06em; line-height: 1.21; color: #ede1cc; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-#radio:empty::before { content: "Awaiting notebook traffic…"; color: #a49d8d; }
+#radio:empty::before { content: "Awaiting intercepted traffic…"; color: #a49d8d; }
 #radio { min-width: 0; overflow-wrap: anywhere; }
 .r-line:has(.r-head)::after {
   display: block; text-align: right; line-height: 1.1; margin-top: .18em;

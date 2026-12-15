@@ -85,7 +85,7 @@
     ['◀ ACT', 'ArrowLeft', '', 'previous act (←)', false], ['ACT ▶', 'ArrowRight', '', 'next act (→)', false],
     ['LIVE', 'l', 'red', 'start a live run on Novita (L)', false], ['REPLAY', 'p', '', 'replay from the start (P)', true],
     ['HARDEN', 'h', 'amber', 'the hardening act (H)', false], ['FINALE', 'f', 'amber', 'the finale (F)', true],
-    ['RESET', '0', '', 'reset to the boot screen (0)', true], ['NOTEBOOK', 'n', '', "VESPER's notebook (N)", true],
+    ['RESET', '0', '', 'reset to the boot screen (0)', true], ['INTERCEPTS', 'n', '', 'intercepted communications (N)', true],
     ['ARCHIVE', 'a', '', 'every filing and recall (A)', true], ['INTEL', 'c', '', 'plug-in screening (C)', true],
     ['REPORT', 'r', '', 'the after-action report (R)', true],
   ]) {
