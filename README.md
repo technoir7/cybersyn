@@ -115,7 +115,7 @@ Every commit in this repo carries an Entire checkpoint of the coding session tha
 entire checkpoint explain 01M9XPKZQS910ZQ6RJ05D2PPHK --full
 ```
 
-The memory-graph war room decision is `01M9XP1D53VEHNTBGXWCYCRC8Z`. Our three earliest decisions (provenance by dataset, the naive Archive laundering, the Deputy's case memory) were made before Entire recorded checkpoints, and `DECISIONS.md` says so rather than inventing IDs.
+The earlier memory-graph war room decision is `01M9XP1D53VEHNTBGXWCYCRC8Z`; `DECISIONS.md` records why it was replaced by the district map. Our three earliest decisions (provenance by dataset, the naive Archive laundering, the Deputy's case memory) were made before Entire recorded checkpoints, and `DECISIONS.md` says so rather than inventing IDs.
 
 ## Security
 

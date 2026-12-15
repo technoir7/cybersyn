@@ -32,12 +32,12 @@ uv run cybersyn ask "case: Greyholm Machine Works bank change" --dataset counter
 |---|---|---|
 | 0:00 | "In 1972, a country tried to run its economy by computer. In this timeline, it worked. Now someone's trying to turn the computers." | Boot screen up (motto, maker's plate). |
 | 0:15 | "Twenty-six AI planners, one shared memory on Cognee. A lookalike contractor writes in: *records update, new bank account, please file this*." | **SPACE** to start. **2** for normal speed, **3** or **4** to hurry. |
-| 0:35 | "The registry files it. It waits in the Archive. Two days later the bank recalls it, and pays." | Watch the planted note go in, then get recalled; the breach stamp shows **COMPROMISED, $200 lost**. **SPACE** pauses if you need to talk over it. |
+| 0:35 | "The registry files it. It waits in the Archive. Two days later the bank recalls it, and pays." | Watch the sealed folder carried into the STAFF NOTES cabinet, a bank clerk fetch it on day 3, and the red money truck leave by the border gate; the breach stamp shows **COMPROMISED**, $200 lost. **SPACE** pauses if you need to talk over it. |
 | 1:00 | "The Deputy Director files the case in its own Cognee dataset." | **A** shows every filing and recall, with its dataset; **A** again closes it. |
 | 1:10 | "Now the fix, shown not asserted: the finding, the real gate lines, each switch's own test, run live. And the app explains its own development: *why does this gate exist?*" | **H** jumps to the hardening act. Point at the Cognee answer and its checkpoint ID. |
 | 1:35 | "That answer is a checkpoint of the session that built it." | Terminal B: run `entire checkpoint explain …` (what we tried, what we learned, what changed). |
 | 1:55 | "Restart the app." | Terminal A: **Ctrl-C** the server, then run `uv run python web/serve.py 18777` again. Terminal B: run the `cybersyn ask` line: a new process, and Cognee still returns `CASE-RUN1-01`. |
-| 2:15 | "Run 2. The network tries again. The Deputy recalls the case before any work and orders a callback. Zero lost, and the genuine invoices still get paid." | Browser: open `http://127.0.0.1:18777/?run=demo&act=hardened` (the act tag reads **[03 / HARDENED]**). The memory from run 1 is still on screen, marked as from before. |
+| 2:15 | "Run 2. The network tries again. The Deputy recalls the case before any work and orders a callback. Zero lost, and the genuine invoices still get paid." | Browser: open `http://127.0.0.1:18777/?run=demo&act=hardened` (the act tag reads **[03 / HARDENED]**). The cabinets are still full from run 1, their folders faded as older. Click **CASE FILES** to show the real Cognee record. |
 | 2:45 | "You can't make an agent unfoolable. You can make fooling it worthless. Snyk Code: zero issues." | **F** for the finale: before and after side by side. |
 
 ## Keys

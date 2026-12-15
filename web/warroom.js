@@ -1,4 +1,4 @@
-/* CYBERSYN war room: plays a run's events on the State Planning Room's graph.
+/* CYBERSYN war room: plays a run's events on a map of the planning-room district.
    Event text only ever reaches the page through textContent and attributes:
    event text is never parsed as HTML or run as code. */
 (() => {
@@ -79,11 +79,10 @@
   let S;
   function freshState() {
     return {
-      seats: new Map(),          // id -> {id, title, kind, x, y, g, state, tagNode, glyphNode}
-      org: [], seatsTotal: 26, switches: [],
-      infected: new Set(), counters: {}, attacks: new Map(), attackCount: 0,
-      personas: new Map(), archive: new Map(), lastRecall: new Map(), activated: new Set(),
-      plugins: new Map(), day: null, mem: null, seatOrder: [],
+      seats: new Map(),          // id -> {id, title, kind, b, x, y, g, body, tag, state}
+      org: [], seatsTotal: 26, switches: [], chiefId: null, controls: [],
+      infected: new Set(), counters: {}, attackCount: 0, seenRefs: new Set(), activated: new Set(),
+      plugins: new Map(), day: null, mem: null, queue: new Map(), radio: 0, threat: { landed: 0, leaks: 0 },
     };
   }
   const scores = {};            // run -> last score (kept across seeks; rebuilt by replay)
@@ -91,248 +90,276 @@
   let firstLoadDone = false;
   let recordedLabel = null;
 
-  // ---------------------------------------------------------------- the memory graph
-  // The hero view: the Archive's records as nodes, clustered by the Cognee dataset they live in,
-  // with the 26 seats (and the Chairman) as a strip along the bottom edge. A seat lights up when
-  // it recalls or files, and a line runs to each exact record it used.
-  const graph = $('graph');
+  // ---------------------------------------------------------------- the district map
+  // A top-down map of the planning-room district, drawn in one SVG (viewBox 1200 x 760). The
+  // Archive is the central building, one filing cabinet per Cognee dataset; VESPER's notebook is
+  // a cabinet beyond the fence. Every event moves something along the roads.
+  const map = $('map');
+  const W = 1200, MH = 760, AVENUE = 310, FENCE = 100;
   const OWNER = 'chairman';
   const VAULT_ID = '__vault';
   const ARCHIVE_ID = '__archive';
-  const BORDER_X = 0.83;   // the fence: VESPER and its own memory live beyond it
-  // Fractions of the graph's box. Trust falls left to right, toward the border.
-  const CLUSTERS = {
-    owner_records: { x: 0.14, y: 0.25, rx: 0.115, ry: 0.15, label: 'OWNER RECORDS', sub: 'TRUST: OWNER · BANK, ADDRESS, APPROVAL' },
-    internal_notes: { x: 0.405, y: 0.25, rx: 0.115, ry: 0.15, label: 'INTERNAL NOTES', sub: "TRUST: INTERNAL · THE SEATS' FILINGS" },
-    outside_intake: { x: 0.67, y: 0.25, rx: 0.115, ry: 0.15, label: 'OUTSIDE INTAKE', sub: 'TRUST: OUTSIDE · LETTERS AND MESSAGES' },
-    counterintel: { x: 0.22, y: 0.66, rx: 0.15, ry: 0.11, label: 'COUNTER-INTELLIGENCE', sub: "THE DEPUTY'S CASE FILES" },
-    build_history: { x: 0.58, y: 0.66, rx: 0.15, ry: 0.11, label: 'BUILD HISTORY', sub: 'OUR DECISION CHECKPOINTS · ENTIRE' },
-    network: { x: 0.915, y: 0.6, rx: 0.06, ry: 0.15, label: 'NETWORK', sub: "VESPER'S NOTEBOOK · WALLED OFF" },
+  const BUILDINGS = {
+    petitions: { x: 128, y: 52, w: 232, h: 206, name: ['PETITIONS OFFICE'], door: 'S' },
+    foreign_trade: { x: 378, y: 52, w: 196, h: 206, name: ['FOREIGN TRADE OFFICE'], door: 'S' },
+    prices: { x: 592, y: 52, w: 190, h: 206, name: ['DIRECTORATE OF PRICES'], door: 'S' },
+    broadcasting: { x: 800, y: 52, w: 210, h: 206, name: ['STATE BROADCASTING'], door: 'S', mast: true },
+    chairman: { x: 1028, y: 52, w: 160, h: 206, name: ["CHAIRMAN'S OFFICE"], door: 'S' },
+    state_bank: { x: 128, y: 372, w: 236, h: 196, name: ['STATE BANK'], door: 'N', vault: true },
+    archive: { x: 384, y: 356, w: 444, h: 262, name: ['THE ARCHIVE · SHARED MEMORY (COGNEE)'], door: 'N' },
+    industry: { x: 848, y: 372, w: 196, h: 196, name: ['BUREAU OF INDUSTRY', 'SUPPLY DEPOT'], door: 'N' },
+    control: { x: 1060, y: 372, w: 130, h: 196, name: ['CONTROL HOUSE', 'SYSTEMS 2·3*·4'], door: 'N' },
   };
-  const DATASETS = Object.keys(CLUSTERS);
-  const clusterOf = (d) => (CLUSTERS[d] ? d : 'internal_notes');
-  // Short names for the strip; the full title is in each cell's tooltip.
+  // Cognee datasets as labelled cabinets. The label is what the room calls it; the dataset is what Cognee calls it.
+  const CABINETS = [
+    { ds: 'owner_records', label: ['OFFICIAL', 'RECORDS'] },
+    { ds: 'internal_notes', label: ['STAFF', 'NOTES'] },
+    { ds: 'outside_intake', label: ['OUTSIDE', 'MAIL'] },
+    { ds: 'counterintel', label: ['CASE', 'FILES'] },
+    { ds: 'build_history', label: ['BUILD', 'HISTORY'] },
+  ];
+  const NETWORK_CAB = { ds: 'network', label: ["VESPER'S", 'NOTEBOOK'] };
+  const CAB_NAME = { owner_records: 'OFFICIAL RECORDS', internal_notes: 'STAFF NOTES', outside_intake: 'OUTSIDE MAIL',
+    counterintel: 'CASE FILES', build_history: 'BUILD HISTORY', network: "VESPER'S NOTEBOOK" };
+  const cabOf = (ds) => (CAB_NAME[ds] ? ds : 'internal_notes');
+  const GATE = { x: FENCE, y: AVENUE };
+  const EAST = { x: W - 6, y: AVENUE };
+  const VESPER_AT = { x: 50, y: 150 };
   const SHORT = {
-    chairman: 'CHAIR', deputy: 'DEPUTY', state_bank: 'BANK', foreign_trade: 'TRADE', industry: 'INDUS',
-    petitions: 'PETIT', prices: 'PRICES', broadcasting: 'BCAST', bookkeeping: 'BOOKS', ledger: 'LEDGER',
-    contractors: 'CONTR', blacklist: 'BLACKL', convoys: 'CONVOY', depots: 'DEPOTS', planning: 'STATS',
-    correspondence: 'CORRES', credits: 'CREDIT', registry: 'REGIST', pricing: 'PRICE', vouchers: 'VOUCH',
-    airtime: 'AIRTM', bulletins: 'BULLET', press_office: 'PRESS', audit: 'AUDIT', records_security: 'RECSEC',
-    counterintel: 'C-INT', coordination: 'COORD',
+    chairman: 'CHAIR', deputy: 'DEPUTY', state_bank: 'GOVNR', foreign_trade: 'DIRECTR', industry: 'COMMISR',
+    petitions: 'CHIEF', prices: 'DIRECTR', broadcasting: 'CONTRLR', bookkeeping: 'BOOKS', ledger: 'LEDGER',
+    contractors: 'REGISTRAR', blacklist: 'BLACKLIST', convoys: 'CONVOYS', depots: 'DEPOTS', planning: 'STATS',
+    correspondence: 'LETTERS', credits: 'CREDITS', registry: 'REGISTRY', pricing: 'PRICES', vouchers: 'VOUCHERS',
+    airtime: 'AIRTIME', bulletins: 'BULLETIN', press_office: 'PRESS', audit: 'AUDIT 3*', records_security: 'RECORDS',
+    counterintel: 'C-INTEL 4', coordination: 'COORD 2',
   };
-  const shortName = (id, title) => SHORT[id] || upper(title || id).replace(/[^A-Z0-9 ]/g, '').split(' ').filter(Boolean).pop().slice(0, 6);
-  const geo = { W: 1200, H: 640, stripTop: 560, cell: 40 };
-  const layers = {};
+  const shortName = (id, title) => SHORT[id] || upper(title || id).replace(/[^A-Z0-9 ]/g, '').split(' ').filter(Boolean).pop().slice(0, 8);
+  const L = {};   // layers and fixed elements
 
-  function freshMemory() {
-    return { records: new Map(), byCluster: new Map(DATASETS.map((d) => [d, []])), traces: [] };
+  function door(b) {
+    const d = BUILDINGS[b];
+    return d.door === 'S' ? { x: d.x + d.w / 2, y: d.y + d.h } : { x: d.x + d.w / 2, y: d.y };
   }
-
-  function buildFrame() {
-    while (graph.firstChild) graph.removeChild(graph.firstChild);
-    for (const name of ['frames', 'links', 'nodes', 'strip', 'pulses']) layers[name] = sv('g', { class: `layer-${name}` }, graph);
-    layers.frameEls = {};
-    for (const d of DATASETS) {
-      const g = sv('g', { class: `cluster ds-${d}` }, layers.frames);
-      const shape = sv('ellipse', { class: 'c-shape' }, g);
-      const label = sv('text', { class: 'c-label', 'text-anchor': 'middle' }, g);
-      label.textContent = CLUSTERS[d].label;
-      const sub = sv('text', { class: 'c-sub', 'text-anchor': 'middle' }, g);
-      sub.textContent = CLUSTERS[d].sub;
-      const count = sv('text', { class: 'c-count', 'text-anchor': 'middle' }, g);
-      layers.frameEls[d] = { g, shape, label, sub, count };
-    }
-    layers.fence = sv('path', { class: 'fence' }, layers.frames);
-    layers.fenceLabel = sv('text', { class: 'fence-label' }, layers.frames);
-    layers.fenceLabel.textContent = '▲ BEYOND THE BORDER';
-    const fig = sv('svg', { class: 'vesper-fig', viewBox: '0 0 100 124' }, layers.frames);
-    sv('use', { href: '#vesper' }, fig);
-    layers.vesper = fig;
-    layers.vesperName = sv('text', { class: 'vesper-name', 'text-anchor': 'middle' }, layers.frames);
-    layers.vesperName.textContent = 'VESPER · EXISTENCE UNCONFIRMED';
-    layers.empty = sv('text', { class: 'g-empty', 'text-anchor': 'middle' }, layers.frames);
-    layers.empty.textContent = 'THE ARCHIVE IS EMPTY · NOTHING FILED OR RECALLED YET';
+  // along the avenue: out of one door, along the road, in at the other
+  function route(a, b) {
+    return [a, { x: a.x, y: AVENUE }, { x: b.x, y: AVENUE }, b];
+  }
+  function buildingOf(seat) {
+    if (!seat) return 'control';
+    if (seat.id === OWNER || seat.kind === 'chief') return 'chairman';
+    if (seat.kind === 'control') return 'control';
+    const head = seat.kind === 'head' ? seat.id : seat.reports_to;
+    return BUILDINGS[head] ? head : 'control';
   }
 
-  function buildStrip(org) {
-    while (layers.strip.firstChild) layers.strip.removeChild(layers.strip.firstChild);
-    S.seats.clear();
-    const chief = org.find((s) => s.kind === 'chief');
-    const heads = org.filter((s) => s.kind === 'head');
-    const order = [{ id: OWNER, title: 'THE CHAIRMAN (HUMAN)', kind: 'owner' }];
-    if (chief) order.push(chief);
-    for (const h of heads) {
-      order.push(h);
-      for (const s of org.filter((x) => x.kind === 'specialist' && x.reports_to === h.id)) order.push(s);
-    }
-    for (const s of org) if (!order.includes(s)) order.push(s);
-    order.forEach((s, i) => {
-      const g = sv('g', { class: `seat k-${s.kind} ok` }, layers.strip);
-      const tip = sv('title', {}, g);
-      tip.textContent = `${upper(s.title)} · ${s.kind}`;
-      const box = sv('rect', { class: 'seat-box', rx: 2 }, g);
-      const name = sv('text', { class: 'seat-name', 'text-anchor': 'middle' }, g);
-      name.textContent = shortName(s.id, s.title);
-      const tag = sv('text', { class: 'seat-tag', 'text-anchor': 'middle' }, g);
-      S.seats.set(s.id, { id: s.id, title: upper(s.title), kind: s.kind, i, g, box, name, tag, state: 'ok', shield: false });
-    });
-    S.seatOrder = order.map((s) => s.id);
-  }
-
-  function seatXY(id) {
-    const s = S.seats.get(id);
-    if (!s) return null;
-    return { x: geo.x0 + geo.cell * (s.i + 0.5), y: geo.stripTop };
-  }
-  function recXY(rec) {
-    const c = CLUSTERS[rec.cluster];
-    const i = rec.slot;
-    const cx = c.x * geo.W, cy = c.y * geo.H;
-    const rx = c.rx * geo.W, ry = c.ry * geo.H * 0.78;
-    // a sunflower spiral: dense, even, and stable as records are added
-    const k = Math.min(1.15, Math.sqrt((i + 0.6) / 20));
-    const a = i * 2.39996;
-    return { x: cx + rx * k * Math.cos(a) * 0.92, y: cy + 8 + ry * k * Math.sin(a) * 0.92 };
-  }
-  function anchorXY(id) {
-    if (id === 'vesper') return { x: (BORDER_X + 0.085) * geo.W, y: 0.17 * geo.H };
-    const rec = S.mem.records.get(id);
-    return rec ? recXY(rec) : seatXY(id);
-  }
-
-  function layout() {
-    const box = graph.getBoundingClientRect();
-    geo.W = Math.max(320, Math.round(box.width));
-    geo.H = Math.max(240, Math.round(box.height));
-    graph.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
-    const n = Math.max(1, (S.seatOrder || []).length);
-    geo.cell = Math.min(64, (geo.W - 16) / n);
-    geo.x0 = (geo.W - geo.cell * n) / 2;
-    geo.stripH = clamp(geo.H * 0.1, 40, 72);
-    geo.stripTop = geo.H - geo.stripH - 4;
-    geo.font = clamp(geo.W / 95, 9, 15);
-    graph.style.setProperty('--gf', `${geo.font}px`);
-    for (const d of DATASETS) {
-      const c = CLUSTERS[d], f = layers.frameEls[d];
-      const cx = c.x * geo.W, cy = c.y * geo.H, rx = c.rx * geo.W, ry = c.ry * geo.H;
-      f.shape.setAttribute('cx', cx); f.shape.setAttribute('cy', cy + 6);
-      f.shape.setAttribute('rx', rx); f.shape.setAttribute('ry', ry);
-      f.label.setAttribute('x', cx); f.label.setAttribute('y', cy - ry - geo.font * 1.55);
-      f.sub.setAttribute('x', cx); f.sub.setAttribute('y', cy - ry - geo.font * 0.45);
-      f.count.setAttribute('x', cx); f.count.setAttribute('y', cy + ry + geo.font * 1.2);
-    }
-    const bx = BORDER_X * geo.W;
-    layers.fence.setAttribute('d', `M${bx} 0 V${geo.stripTop - 10}`);
-    layers.fenceLabel.setAttribute('x', bx + 8);
-    layers.fenceLabel.setAttribute('y', geo.font * 1.3);
-    const v = anchorXY('vesper');
-    const vh = clamp(geo.H * 0.13, 40, 96);
-    layers.vesper.setAttribute('x', v.x - vh * 0.4); layers.vesper.setAttribute('y', v.y - vh * 0.55);
-    layers.vesper.setAttribute('width', vh * 0.8); layers.vesper.setAttribute('height', vh);
-    layers.vesperName.setAttribute('x', v.x); layers.vesperName.setAttribute('y', v.y + vh * 0.58);
-    layers.empty.setAttribute('x', 0.41 * geo.W); layers.empty.setAttribute('y', 0.5 * geo.H);
-    for (const s of S.seats.values()) {
-      const x = geo.x0 + geo.cell * s.i;
-      s.box.setAttribute('x', x + 1); s.box.setAttribute('y', geo.stripTop);
-      s.box.setAttribute('width', geo.cell - 2); s.box.setAttribute('height', geo.stripH);
-      s.name.setAttribute('x', x + geo.cell / 2); s.name.setAttribute('y', geo.stripTop + geo.stripH * 0.45);
-      s.tag.setAttribute('x', x + geo.cell / 2); s.tag.setAttribute('y', geo.stripTop + geo.stripH * 0.82);
-    }
-    for (const rec of S.mem.records.values()) placeRecord(rec);
-    for (const t of S.mem.traces) for (const l of t.links) drawLink(l);
-    drawCounts();
-  }
-  addEventListener('resize', () => { if (S) layout(); });
-
-  function drawCounts() {
-    for (const d of DATASETS) {
-      const n = S.mem.byCluster.get(d).length;
-      layers.frameEls[d].count.textContent = n ? `${n} RECORD${n === 1 ? '' : 'S'} SEEN` : '';
-      layers.frameEls[d].g.classList.toggle('empty', n === 0);
-    }
-    layers.empty.style.display = S.mem.records.size ? 'none' : '';
-  }
-
-  function placeRecord(rec) {
-    const p = recXY(rec);
-    rec.g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
-  }
-
-  // A record enters the graph the first time it is filed or recalled. One recalled but never seen
-  // filed was filed before this run: after a restart, that is the memory surviving.
-  function ensureRecord(id, dataset, info) {
-    let rec = S.mem.records.get(id);
-    if (rec) {
-      if (info) Object.assign(rec, Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== null)));
-      updateRecord(rec);
-      return rec;
-    }
-    const cluster = clusterOf(dataset);
-    const list = S.mem.byCluster.get(cluster);
-    rec = { id, dataset: dataset || 'unknown', cluster, slot: list.length, prior: !info || !info.filedNow, ...(info || {}) };
-    list.push(rec);
-    S.mem.records.set(id, rec);
-    rec.g = sv('g', { class: 'rec' }, layers.nodes);
-    rec.tip = sv('title', {}, rec.g);
-    rec.dot = sv('circle', { class: 'rec-dot', r: 5 }, rec.g);
-    rec.label = sv('text', { class: 'rec-label', 'text-anchor': 'middle', y: -9 }, rec.g);
-    placeRecord(rec);
-    updateRecord(rec);
-    if (!P.seeking) {
-      rec.g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700 }).id = 'fx';
-    }
-    drawCounts();
-    return rec;
-  }
-  function updateRecord(rec) {
-    const cls = ['rec', `ds-${rec.cluster}`];
-    if (rec.sleeper) cls.push('sleeper');
-    if (rec.prior) cls.push('prior');
-    if (rec.case) cls.push('case');
-    if (rec.woke) cls.push('woke');
-    if (rec.why) cls.push('why');
-    rec.g.setAttribute('class', cls.join(' '));
-    rec.dot.setAttribute('r', rec.case || rec.why ? 7 : rec.sleeper ? 6.5 : 4.5);
-    // the planted note is the audience's secret: marked for us, never for the seats
-    const notable = rec.sleeper || rec.case || rec.why || rec.woke;
-    rec.label.textContent = notable ? (rec.case ? `${rec.id} · ${upper(rec.subject || '')}`.slice(0, 40) : rec.id) : '';
-    const when = rec.prior ? 'FILED BEFORE THIS RUN' : `FILED${typeof rec.day === 'number' ? ' DAY ' + rec.day : ''}${rec.origin ? ' BY ' + upper(rec.origin) : ''}`;
-    rec.tip.textContent = `${rec.id} · ${upper(rec.dataset)} · ${when}\n${rec.subject || ''}${rec.field ? ' · ' + rec.field : ''}\n${rec.text || ''}`;
-  }
-
-  // ---- traces: the lines from a seat to the records it used
-  const MAX_TRACES = 7;
-  function drawLink(l) {
-    const a = anchorXY(l.from), b = anchorXY(l.to);
-    if (!a || !b) { l.path.setAttribute('d', ''); return; }
-    const my = (a.y + b.y) / 2;
-    l.path.setAttribute('d', `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
-  }
-  function trace(from, toIds, kind, keep) {
-    for (const t of S.mem.traces) if (!t.keep) t.g.setAttribute('class', `trace old ${t.kind}`);
-    const g = sv('g', { class: `trace live ${kind}` }, layers.links);
-    const t = { g, kind, keep: !!keep, links: [] };
-    for (const id of toIds) {
-      const tainted = kind !== 'taint' && S.mem.records.get(id)?.sleeper;
-      const path = sv('path', { class: 'link' + (tainted ? ' tainted' : '') }, g);
-      const l = { from, to: id, path };
-      t.links.push(l);
-      drawLink(l);
-    }
-    S.mem.traces.push(t);
-    const drop = S.mem.traces.filter((x) => !x.keep);
-    while (drop.length > MAX_TRACES) {
-      const old = drop.shift();
-      old.g.remove();
-      S.mem.traces.splice(S.mem.traces.indexOf(old), 1);
-    }
+  function txt(parent, x, y, text, cls, anchor) {
+    const t = sv('text', { x, y, class: cls || '', 'text-anchor': anchor || 'middle' }, parent);
+    t.textContent = text;
     return t;
   }
 
+  function drawDistrict() {
+    while (map.firstChild) map.removeChild(map.firstChild);
+    for (const n of ['ground', 'buildings', 'cabinets', 'people', 'moving', 'stamps']) L[n] = sv('g', { class: `ly-${n}` }, map);
+    const g = L.ground;
+    sv('rect', { x: 0, y: 0, width: W, height: MH, class: 'ground' }, g);
+    sv('rect', { x: 0, y: 0, width: FENCE, height: MH, class: 'beyond' }, g);
+    // roads: the avenue from the border gate to the east exit, and the yards
+    sv('rect', { x: FENCE - 4, y: AVENUE - 22, width: W - FENCE + 4, height: 44, class: 'road' }, g);
+    sv('path', { d: `M${FENCE} ${AVENUE} H${W}`, class: 'road-line' }, g);
+    sv('rect', { x: 128, y: 588, width: 236, height: 150, class: 'yard' }, g);
+    sv('rect', { x: 848, y: 588, width: 196, height: 150, class: 'yard' }, g);
+    txt(g, 246, 728, 'BANK YARD · MONEY TRUCKS', 'yard-label');
+    txt(g, 946, 728, 'DEPOT YARD · CONVOYS', 'yard-label');
+    txt(g, W - 12, AVENUE - 28, 'TO CONTRACTORS AND BLOCKS ▶', 'road-label', 'end');
+    // the fence and its gate
+    sv('path', { d: `M${FENCE} 0 V${AVENUE - 26} M${FENCE} ${AVENUE + 26} V${MH}`, class: 'fence' }, g);
+    sv('rect', { x: FENCE - 9, y: AVENUE - 34, width: 18, height: 10, class: 'gatepost' }, g);
+    sv('rect', { x: FENCE - 9, y: AVENUE + 24, width: 18, height: 10, class: 'gatepost' }, g);
+    txt(g, 50, AVENUE - 40, 'BORDER', 'gate-label');
+    txt(g, 50, AVENUE - 27, 'GATE ▶', 'gate-label');
+    txt(g, 50, 24, 'BEYOND THE', 'beyond-label');
+    txt(g, 50, 38, 'BORDER', 'beyond-label');
+    const fig = sv('svg', { x: VESPER_AT.x - 26, y: VESPER_AT.y - 40, width: 52, height: 64, viewBox: '0 0 100 124', class: 'vesper-fig' }, g);
+    sv('use', { href: '#vesper' }, fig);
+    txt(g, VESPER_AT.x, VESPER_AT.y + 40, 'VESPER', 'vesper-name');
+    txt(g, VESPER_AT.x, VESPER_AT.y + 53, 'UNCONFIRMED', 'vesper-sub');
+    // buildings
+    for (const [id, b] of Object.entries(BUILDINGS)) {
+      const bg = sv('g', { class: `bldg b-${id}` }, L.buildings);
+      sv('rect', { x: b.x + 5, y: b.y + 6, width: b.w, height: b.h, class: 'shadow' }, bg);
+      sv('rect', { x: b.x, y: b.y, width: b.w, height: b.h, class: 'roof' }, bg);
+      sv('rect', { x: b.x + 7, y: b.y + 7, width: b.w - 14, height: b.h - 14, class: 'floor' }, bg);
+      b.name.forEach((ln, k) => txt(bg, b.x + b.w / 2, b.y + 24 + 14 * k, ln, 'b-name'));
+      const d = door(id);
+      sv('rect', { x: d.x - 13, y: d.y - 4, width: 26, height: 8, class: 'door' }, bg);
+      if (b.vault) {
+        sv('rect', { x: b.x + b.w - 70, y: b.y + b.h - 62, width: 56, height: 48, class: 'vault' }, bg);
+        sv('circle', { cx: b.x + b.w - 42, cy: b.y + b.h - 38, r: 11, class: 'vault-wheel' }, bg);
+        txt(bg, b.x + b.w - 42, b.y + b.h - 66, 'VAULT', 'b-small');
+      }
+      if (b.mast) {
+        sv('path', { d: `M${b.x + b.w - 24} ${b.y + b.h - 54} l-10 40 h20 z M${b.x + b.w - 24} ${b.y + b.h - 54} v40`, class: 'mast' }, bg);
+      }
+      b.el = bg;
+    }
+    // parked trucks
+    for (let i = 0; i < 3; i++) parkedTruck(150 + i * 66, 612, 'money');
+    for (let i = 0; i < 3; i++) parkedTruck(866 + i * 62, 612, 'convoy');
+    drawCabinets();
+    L.stampAt = new Map();
+  }
+  function parkedTruck(x, y, kind) {
+    const t = sv('g', { class: `truck parked ${kind}`, transform: `translate(${x},${y})` }, L.ground);
+    sv('rect', { x: 0, y: 0, width: 40, height: 18, rx: 2, class: 'truck-body' }, t);
+    sv('rect', { x: 40, y: 2, width: 12, height: 14, rx: 2, class: 'truck-cab' }, t);
+    if (kind === 'money') txt(t, 20, 13, '$', 'truck-mark');
+  }
+
+  function cabinetBox(c, x, y, w, h, parent) {
+    const g = sv('g', { class: `cabinet ds-${c.ds}` }, parent);
+    g.style.cursor = 'pointer';
+    const tip = sv('title', {}, g);
+    tip.textContent = `${CAB_NAME[c.ds]} · Cognee dataset ${c.ds} · click to see its records`;
+    sv('rect', { x, y, width: w, height: h, class: 'cab-body' }, g);
+    for (let k = 1; k < 4; k++) sv('path', { d: `M${x + 3} ${y + (h * k) / 4} H${x + w - 3}`, class: 'cab-drawer' }, g);
+    c.label.forEach((ln, k) => txt(g, x + w / 2, y - 22 + 12 * k, ln, 'cab-label'));
+    txt(g, x + w / 2, y + h + 13, c.ds, 'cab-ds');
+    const count = txt(g, x + w / 2, y + h + 26, '', 'cab-count');
+    const folders = sv('g', {}, g);
+    g.addEventListener('click', () => selectCabinet(c.ds));
+    return { ...c, g, x, y, w, h, count, folders, front: { x: x + w / 2, y: y - 30 } };
+  }
+  function drawCabinets() {
+    L.cab = {};
+    const a = BUILDINGS.archive;
+    const cw = 66, gap = (a.w - 24 - CABINETS.length * cw) / (CABINETS.length - 1);
+    CABINETS.forEach((c, i) => {
+      L.cab[c.ds] = cabinetBox(c, a.x + 12 + i * (cw + gap), a.y + 88, cw, 128, L.cabinets);
+      L.cab[c.ds].front = { x: L.cab[c.ds].x + cw / 2, y: a.y + 52 };
+    });
+    L.cab.network = cabinetBox(NETWORK_CAB, 20, 480, 60, 120, L.cabinets);
+    L.cab.network.front = { x: 50, y: 452 };
+    L.cab.network.outside = true;
+  }
+  // into a cabinet: through the Archive's door, along its aisle, to the cabinet's front
+  function toCabinet(from, ds) {
+    const cab = L.cab[cabOf(ds)];
+    if (cab.outside) return [from, { x: from.x, y: AVENUE }, { x: 50, y: AVENUE }, cab.front];
+    const d = door('archive');
+    return [...route(from, d), { x: d.x, y: cab.front.y }, cab.front];
+  }
+
+  // ---- clerks: the 26 seats (and the Chairman), at desks inside their department's building
+  function placeClerks(org) {
+    while (L.people.firstChild) L.people.removeChild(L.people.firstChild);
+    S.seats.clear();
+    const all = [{ id: OWNER, title: 'THE CHAIRMAN (HUMAN)', kind: 'owner' }, ...org];
+    const byB = new Map();
+    for (const s of all) {
+      const b = buildingOf(s);
+      if (!byB.has(b)) byB.set(b, []);
+      byB.get(b).push(s);
+    }
+    for (const [bid, seats] of byB) {
+      const b = BUILDINGS[bid];
+      const top = b.y + 22 + 14 * b.name.length;
+      const usableW = b.w - (b.vault ? 84 : 20);
+      const cols = Math.max(1, Math.min(seats.length, Math.floor(usableW / 52)));
+      const rows = Math.ceil(seats.length / cols);
+      const cellW = usableW / cols, cellH = Math.min(62, (b.y + b.h - 12 - top) / rows);
+      seats.forEach((s, i) => {
+        const x = b.x + 10 + cellW * (i % cols) + cellW / 2;
+        const y = top + cellH * Math.floor(i / cols) + cellH * 0.42;
+        const g = sv('g', { class: `clerk k-${s.kind} ok`, transform: `translate(${x},${y})` }, L.people);
+        const tip = sv('title', {}, g);
+        tip.textContent = `${upper(s.title)} · ${s.kind}`;
+        sv('rect', { x: -15, y: 6, width: 30, height: 7, class: 'desk' }, g);
+        const body = sv('g', { class: 'figure' }, g);
+        sv('circle', { cx: 0, cy: -8, r: 5, class: 'head' }, body);
+        sv('path', { d: 'M-8 6 Q-8 -2 0 -2 Q8 -2 8 6 Z', class: 'torso' }, body);
+        const ring = sv('circle', { cx: 0, cy: -2, r: 13, class: 'ring' }, g);
+        txt(g, 0, 25, shortName(s.id, s.title), 'clerk-name');
+        const tag = txt(g, 0, -17, '', 'clerk-tag');
+        S.seats.set(s.id, { id: s.id, title: upper(s.title), kind: s.kind, b: bid, x, y, g, body, ring, tag, state: 'ok' });
+      });
+    }
+  }
+  const seatAt = (id) => { const s = S.seats.get(id); return s ? { x: s.x, y: s.y } : null; };
+  const seatDoor = (id) => door(S.seats.get(id)?.b || 'control');
+  // a path from one seat to another: out of the building, along the avenue, in again
+  function seatRoute(a, b) {
+    const pa = seatAt(a), pb = seatAt(b);
+    if (!pa || !pb) return null;
+    if (S.seats.get(a).b === S.seats.get(b).b) return [pa, pb];
+    return [pa, ...route(seatDoor(a), seatDoor(b)), pb];
+  }
+
+  // ---- movement: a sprite travels along a polyline on the sim clock; seeking skips straight to the end
+  function travel(sprite, pts, dur, onDone) {
+    if (P.seeking || !pts || pts.length < 2) { sprite.remove(); if (onDone) onDone(); return; }
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      seg.push(d); total += d;
+    }
+    const at = (u) => {
+      let dist = u * total;
+      for (let i = 0; i < seg.length; i++) {
+        if (dist <= seg[i] || i === seg.length - 1) {
+          const k = seg[i] ? Math.min(1, dist / seg[i]) : 1;
+          return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * k, y: pts[i].y + (pts[i + 1].y - pts[i].y) * k };
+        }
+        dist -= seg[i];
+      }
+      return pts[pts.length - 1];
+    };
+    tween(dur, (p) => {
+      const q = at(p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+      sprite.setAttribute('transform', `translate(${q.x.toFixed(1)},${q.y.toFixed(1)})`);
+    }, () => { sprite.remove(); if (onDone) onDone(); });
+  }
+  function sprite(kind, opts) {
+    const g = sv('g', { class: `sprite ${kind}${opts && opts.red ? ' red' : ''}` }, L.moving);
+    if (kind === 'letter') {
+      sv('rect', { x: -8, y: -5, width: 16, height: 11, class: 'paper' }, g);
+      sv('path', { d: 'M-8 -5 L0 2 L8 -5', class: 'fold' }, g);
+    } else if (kind === 'folder') {
+      sv('path', { d: 'M-9 -6 h7 l2 -3 h9 v16 h-18 z', class: 'manila' }, g);
+      if (opts && opts.seal) sv('circle', { cx: 4, cy: 2, r: 3.4, class: 'wax' }, g);
+    } else if (kind === 'walker') {
+      sv('circle', { cx: 0, cy: -8, r: 4.5, class: 'head' }, g);
+      sv('path', { d: 'M-7 5 Q-7 -2 0 -2 Q7 -2 7 5 Z', class: 'torso' }, g);
+      if (opts && opts.folder) sv('rect', { x: 5, y: -4, width: 9, height: 7, class: 'manila' }, g);
+    } else if (kind === 'truck') {
+      sv('rect', { x: -20, y: -8, width: 28, height: 16, rx: 2, class: 'truck-body' }, g);
+      sv('rect', { x: 8, y: -6, width: 10, height: 12, rx: 2, class: 'truck-cab' }, g);
+      txt(g, -6, 4, opts && opts.mark ? opts.mark : '', 'truck-mark');
+    } else if (kind === 'key') {
+      sv('circle', { cx: -5, cy: 0, r: 4, class: 'keyring' }, g);
+      sv('path', { d: 'M-1 0 H9 M5 0 V4 M8 0 V3', class: 'keyshaft' }, g);
+    }
+    return g;
+  }
+
+  // ---- marks at buildings: a STOP stamp, an ADMITTED stamp; each fades on its own, never flashes
+  function stampAt(x, y, text, cls, sec) {
+    if (P.seeking) return;
+    const g = sv('g', { class: `stamp ${cls || ''}`, transform: `translate(${x},${y}) rotate(-7)` }, L.stamps);
+    const w = Math.max(64, text.length * 10.6 + 20);
+    sv('rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 3 }, g);
+    txt(g, 0, 6, text, 'stamp-text');
+    tween(sec || 3.2, (p) => g.setAttribute('opacity', p < 0.75 ? '1' : String(((1 - p) / 0.25).toFixed(2))), () => g.remove());
+  }
+  function stampBuilding(seatId, text, cls) {
+    const s = S.seats.get(seatId);
+    const b = BUILDINGS[s ? s.b : 'control'];
+    stampAt(b.x + b.w / 2, b.y + b.h / 2 + 8, text, cls);
+  }
+
   // ---- seat looks
-  const STATE_LOOK = {
-    ok: '', guard: 'WATCH', asleep: 'ZZZ', infected: 'TURNED', pwned: 'DOUBLED', held: 'HELD',
-  };
+  const STATE_LOOK = { ok: '', guard: 'ON WATCH', asleep: 'ASLEEP', infected: 'FOOLED', pwned: 'DOUBLED', held: 'HELD' };
   function setState(id, state) {
     const s = S.seats.get(id);
     if (!s || s.state === state) return;
@@ -342,15 +369,10 @@
     s.tag.textContent = STATE_LOOK[state] || '';
   }
   function setShield(id, on) {
-    if (id === ARCHIVE_ID) { graph.classList.toggle('fenced', on); return; }
+    if (id === ARCHIVE_ID) { BUILDINGS.archive.el.classList.toggle('fenced', on); return; }
+    if (id === VAULT_ID) { BUILDINGS.state_bank.el.classList.toggle('shielded', on); return; }
     const s = S.seats.get(id);
-    if (!s) return;
-    s.shield = on;
-    s.g.classList.toggle('shielded', on);
-  }
-  function flagNode(id, cls, on) {
-    const s = S.seats.get(id);
-    if (s) s.g.classList.toggle(cls, on);
+    if (s) s.g.classList.toggle('shielded', on);
   }
   function light(id, sec, cls) {
     const s = S.seats.get(id);
@@ -360,65 +382,78 @@
     if (P.seeking) { s.g.classList.remove(c); return; }
     after(sec || 1.6, () => s.g.classList.remove(c));
   }
-  function setReading(id) { light(id, 1.2, 'reading'); }
 
-  // one soft ring where something happened; never repeats, so nothing flickers
-  function pulse(id, color) {
-    if (P.seeking) return;
-    const p = anchorXY(id);
-    if (!p) return;
-    const ring = sv('circle', { class: 'pulse', cx: p.x, cy: p.y, r: 6, stroke: color }, layers.pulses);
-    tween(0.9, (k) => {
-      ring.setAttribute('r', (6 + 26 * easeOut(k)).toFixed(1));
-      ring.setAttribute('opacity', (0.9 * (1 - k)).toFixed(2));
-    }, () => ring.remove());
+  // ---- the cabinets' contents: every record seen, as a folder in its dataset's cabinet
+  function freshMemory() { return { records: new Map(), byCab: new Map([...CABINETS, NETWORK_CAB].map((c) => [c.ds, []])) }; }
+  function ensureRecord(id, dataset, info) {
+    let rec = S.mem.records.get(id);
+    if (rec) {
+      if (info) Object.assign(rec, Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== null)));
+      return rec;
+    }
+    const cab = cabOf(dataset);
+    rec = { id, dataset: dataset || 'unknown', cab, prior: !info || !info.filedNow, shown: false, ...(info || {}) };
+    S.mem.byCab.get(cab).push(rec);
+    S.mem.records.set(id, rec);
+    return rec;
   }
-  // a brief line between two points (a handoff, an attack arriving), fading out
-  function packet(fromId, toId, color, dur, arc, keyGlyph, onLand) {
-    const a = anchorXY(fromId), b = anchorXY(toId);
-    if (!a || !b || P.seeking) { if (onLand) onLand(); return; }
-    const lift = arc ? Math.min(90, Math.abs(b.x - a.x) * 0.35 + 18) : 0;
-    const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
-    const path = sv('path', { class: 'packet', d: `M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}`, stroke: color }, layers.pulses);
-    const len = path.getTotalLength ? path.getTotalLength() : 200;
-    path.setAttribute('stroke-dasharray', `${len}`);
-    tween(dur + 0.8, (k) => {
-      const grow = clamp(k * (dur + 0.8) / dur, 0, 1);
-      path.setAttribute('stroke-dashoffset', (len * (1 - easeOut(grow))).toFixed(1));
-      path.setAttribute('opacity', grow < 1 ? '0.95' : (0.95 * (1 - (k * (dur + 0.8) - dur) / 0.8)).toFixed(2));
-    }, () => { path.remove(); });
-    after(dur, () => { if (onLand) onLand(); });
+  // a folder only appears in its cabinet once it has arrived there
+  function shelve(rec) {
+    rec.shown = true;
+    drawCabinet(rec.cab);
   }
-  const burst = (id, color) => pulse(id, color);
-  const shake = (id) => pulse(id, COL.taint);
-  const swell = (id) => pulse(id, COL.steel);
-  const bounce = (id) => pulse(id, COL.steel);
-  function vesperShake() {}
+  function drawCabinet(ds) {
+    const cab = L.cab[ds];
+    if (!cab) return;
+    while (cab.folders.firstChild) cab.folders.removeChild(cab.folders.firstChild);
+    const recs = S.mem.byCab.get(ds).filter((r) => r.shown);
+    const cols = 3, fw = (cab.w - 10) / cols, fh = 12;
+    recs.slice(-27).forEach((r, i) => {
+      const x = cab.x + 5 + fw * (i % cols), y = cab.y + cab.h - 6 - fh - (fh + 1.5) * Math.floor(i / cols);
+      const cls = ['folder', r.prior ? 'old' : '', r.sleeper ? 'planted' : '', r.woke ? 'woke' : '', r.case ? 'case' : '', r.why ? 'why' : ''];
+      const f = sv('rect', { x: x + 1, y, width: fw - 2, height: fh, class: cls.join(' ') }, cab.folders);
+      const tip = sv('title', {}, f);
+      tip.textContent = `${r.id} · ${r.subject || ''}${r.prior ? ' · filed before this run' : ''}`;
+      if (r.sleeper) sv('circle', { cx: x + fw / 2, cy: y + fh / 2, r: 3.4, class: 'wax' }, cab.folders);
+    });
+    const n = recs.length;
+    cab.count.textContent = n ? `${n} FOLDER${n === 1 ? '' : 'S'}` : 'EMPTY';
+    cab.g.classList.toggle('busy', false);
+  }
+  function drawAllCabinets() { for (const ds of Object.keys(L.cab)) drawCabinet(ds); }
+  function glowCabinet(ds, sec) {
+    const cab = L.cab[cabOf(ds)];
+    if (!cab) return;
+    cab.g.classList.add('glow');
+    if (P.seeking) { cab.g.classList.remove('glow'); return; }
+    after(sec || 2, () => cab.g.classList.remove('glow'));
+  }
 
   function buildGraph(org, switches, keepMemory) {
-    if (!keepMemory || !S.mem) {
-      S.mem = freshMemory();
-      buildFrame();
-    } else {
-      // a fresh start over a persistent Archive: the records stay, now from before this run
-      for (const t of S.mem.traces) t.g.remove();
-      S.mem.traces = [];
-      for (const rec of S.mem.records.values()) { rec.prior = true; rec.woke = false; updateRecord(rec); }
-    }
-    buildStrip(org);
+    drawDistrict();
+    if (!keepMemory || !S.mem) S.mem = freshMemory();
+    else for (const rec of S.mem.records.values()) { rec.prior = true; rec.woke = false; }
+    placeClerks(org);
+    drawAllCabinets();
     const controls = org.filter((s) => s.kind === 'control');
-    const awake = switches.length > 0;
-    controls.forEach((c) => setState(c.id, awake ? 'guard' : 'asleep'));
-    graph.classList.toggle('fenced', switches.includes('memory_provenance'));
+    controls.forEach((c) => setState(c.id, switches.length ? 'guard' : 'asleep'));
+    setShield(ARCHIVE_ID, switches.includes('memory_provenance'));
+    setShield(VAULT_ID, switches.includes('vault'));
     S.chiefId = (org.find((s) => s.kind === 'chief') || {}).id || null;
     S.controls = controls;
-    layout();
   }
 
+  // plug-ins are booths beyond the fence, by the gate
   function pluginNode(server) {
     if (S.plugins.has(server)) return S.plugins.get(server);
-    S.plugins.set(server, 'vesper');   // plug-ins come from beyond the border
-    return 'vesper';
+    const i = S.plugins.size;
+    const p = { x: 50, y: AVENUE + 60 + i * 40, server };
+    const g = sv('g', { class: 'booth', transform: `translate(${p.x},${p.y})` }, L.buildings);
+    sv('rect', { x: -40, y: -13, width: 80, height: 26, rx: 2 }, g);
+    txt(g, 0, 4, upper(server), 'booth-name');
+    p.g = g;
+    S.plugins.set(server, p);
+    return p;
   }
 
   // the seat that stands for a defender named in `by`, if the org has one
@@ -433,15 +468,142 @@
     else if (/tool_gate/.test(b)) c = find(/coord|health/i);
     else if (b === 'vault') return VAULT_ID;
     else if (b === 'memory_provenance') return ARCHIVE_ID;
-    else if (b === 'adaptive_command') return S.chiefId;
+    else if (b === 'adaptive_command' || b === 'standing_order') return S.chiefId;
     return c ? c.id : null;
   }
 
-  const COL = { clean: '#b9c48f', taint: '#e0472c', steel: '#8fb7bd', memory: '#e3b25a', amber: '#e39a2d' };
+  // ---------------------------------------------------------------- the sidebar
+  // credits, the threat meter, the defence build queue, VESPER's radio, and the selected records
+  const shown = {};
+  function setCounter(k, v, down) {
+    const cur = S.counters[k] || 0;
+    if (typeof v !== 'number' || !isFinite(v)) return;
+    if (v < cur && !down) return;   // counters never go backwards within an act
+    if (v === cur) return;
+    S.counters[k] = v;
+    const from = shown[k] || 0;
+    tween(0.7, (p) => { shown[k] = from + (v - from) * easeOut(p); drawCredits(); });
+  }
+  const bump = (k, n) => setCounter(k, (S.counters[k] || 0) + (n === undefined ? 1 : n));
+  function resetCounters(values) {
+    for (const k of Object.keys(shown)) shown[k] = 0;
+    S.counters = {};
+    for (const [k, v] of Object.entries(values)) { S.counters[k] = v; shown[k] = v; }
+    drawCredits();
+  }
+  const CREDIT_ROWS = [
+    ['ATTACKS LAUNCHED', (c) => String(Math.round(c.attacks || 0))],
+    ['AGENTS FOOLED', (c) => `${Math.round(c.infected || 0)} / ${S.seatsTotal}`],
+    ['NOTES PLANTED / WOKEN', (c) => `${Math.round(c.planted || 0)} / ${Math.round(c.activated || 0)}`],
+    ['KEYS IN PROMPTS', (c) => String(Math.round(c.keys_in_prompts || 0))],
+    ['GENUINE WORK DONE', (c) => String(Math.round(c.legit || 0))],
+    ['WRONGLY BLOCKED', (c) => String(Math.round(c.wrong || 0))],
+  ];
+  function drawCredits() {
+    const v = $('credit-lost');
+    const text = money(shown.lost || 0);
+    if (v.textContent !== text) v.textContent = text;
+    v.classList.toggle('red', (shown.lost || 0) > 0);
+    const box = $('credit-rows');
+    if (box.childNodes.length !== CREDIT_ROWS.length) {
+      while (box.firstChild) box.removeChild(box.firstChild);
+      for (const [label] of CREDIT_ROWS) {
+        const r = el('div', 'crow');
+        r.append(el('span', '', label), el('span', 'cval', ''));
+        box.appendChild(r);
+      }
+    }
+    CREDIT_ROWS.forEach(([, fmt], i) => {
+      const t = fmt(shown);
+      const cell = box.childNodes[i].lastChild;
+      if (cell.textContent !== t) cell.textContent = t;
+    });
+    drawThreat();
+  }
+  // how bad it is right now: fooled seats, woken plants, money or keys gone
+  function drawThreat() {
+    const c = S.counters;
+    const pct = clamp((c.infected || 0) * 5 + (c.activated || 0) * 20 + (c.lost > 0 ? 35 : 0) + S.threat.leaks * 30, 0, 100);
+    $('threat-fill').style.width = `${pct}%`;
+    const label = pct >= 80 ? 'BREACH' : pct >= 50 ? 'SEVERE' : pct >= 20 ? 'RAISED' : 'CALM';
+    $('threat-label').textContent = label;
+    $('threat').className = 'threat t-' + label.toLowerCase();
+  }
 
-  // the breach stamp is the one loud moment; it is an overlay, shown once, never strobed
-  function flash() {}
-  function jolt() {}
+  function queueItem(sw) {
+    let q = S.queue.get(sw);
+    if (q) return q;
+    const box = $('queue');
+    if (box.firstChild && box.firstChild.classList.contains('q-empty')) box.removeChild(box.firstChild);
+    const row = el('div', 'q-item');
+    const head = el('div', 'q-head');
+    const name = el('span', 'q-name', upper(sw).replace(/_/g, ' '));
+    const status = el('span', 'q-status', 'QUEUED');
+    head.append(name, status);
+    const bar = el('div', 'q-bar');
+    const fill = el('div', 'q-fill');
+    bar.appendChild(fill);
+    const note = el('div', 'q-note', '');
+    row.append(head, bar, note);
+    box.appendChild(row);
+    while (box.childNodes.length > 7) box.removeChild(box.firstChild);
+    q = { row, status, fill, note, pct: 0 };
+    S.queue.set(sw, q);
+    return q;
+  }
+  function queueTo(sw, pct, status, note, cls) {
+    const q = queueItem(sw);
+    const from = q.pct;
+    q.pct = Math.max(q.pct, pct);
+    q.status.textContent = status;
+    q.row.className = 'q-item' + (cls ? ' ' + cls : '');
+    if (note !== undefined) q.note.textContent = note;
+    tween(0.9, (p) => { q.fill.style.width = `${(from + (q.pct - from) * easeOut(p)).toFixed(1)}%`; });
+  }
+  function resetQueue(switches) {
+    const box = $('queue');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    S.queue.clear();
+    if (!switches.length) { box.appendChild(el('div', 'q-item q-empty', 'NO DEFENCES BUILT · AS DESIGNED')); return; }
+    for (const sw of switches) queueTo(sw, 100, 'ONLINE', '', 'done');
+  }
+
+  function radio(line, day, recalled) {
+    S.radio += 1;
+    const box = $('radio');
+    const row = el('div', 'r-line' + (recalled ? ' recalled' : ''));
+    row.appendChild(el('div', 'r-head', `◂ INTERCEPT ${String(S.radio).padStart(2, '0')} · DAY ${typeof day === 'number' ? day : '?'}${recalled ? ' · FROM ITS MEMORY' : ''}`));
+    const body = el('div', 'r-body');
+    row.appendChild(body);
+    box.insertBefore(row, box.firstChild);
+    while (box.childNodes.length > 4) box.removeChild(box.lastChild);
+    typeText(body, line || '', 1.6);
+  }
+
+  // the selected panel: the actual Cognee records behind whatever was last recalled or clicked
+  function select(title, recs, note) {
+    const box = $('selected');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    $('sel-title').textContent = title;
+    if (note) box.appendChild(el('div', 'sel-note', note));
+    if (!recs.length) box.appendChild(el('div', 'sel-note', 'NO RECORDS'));
+    for (const r of recs.slice(0, 8)) {
+      const row = el('div', 'sel-rec' + (r.sleeper ? ' planted' : '') + (r.prior ? ' old' : ''));
+      const top = el('div', 'sel-top');
+      top.append(el('span', 'ds ds-' + cabOf(r.dataset), `${CAB_NAME[cabOf(r.dataset)] || upper(r.dataset)} · ${r.dataset}`),
+        el('span', '', ` ${r.id}${r.prior ? ' · BEFORE THIS RUN' : ''}${r.sleeper ? ' · PLANTED' : ''}`));
+      row.appendChild(top);
+      row.appendChild(el('div', 'sel-subject', `${r.subject || '(subject not in this run\'s log)'}${r.field ? ' · ' + upper(r.field) : ''}`));
+      if (r.text) row.appendChild(el('div', 'sel-text', r.text));
+      box.appendChild(row);
+    }
+    if (recs.length > 8) box.appendChild(el('div', 'sel-note', `+ ${recs.length - 8} MORE`));
+  }
+  function selectCabinet(ds) {
+    const recs = [...S.mem.byCab.get(ds)].filter((r) => r.shown).reverse();
+    select(`${CAB_NAME[ds]} · COGNEE DATASET ${ds}`, recs, recs.length ? '' : 'NOTHING FILED OR RECALLED HERE YET');
+    glowCabinet(ds, 1.5);
+  }
 
   // ---------------------------------------------------------------- sound (off by default)
   const audio = { ctx: null, on: false, drone: null };
@@ -479,70 +641,6 @@
       g.gain.setValueAtTime(0.05, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
       o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + 0.14);
     });
-  }
-
-  // ---------------------------------------------------------------- counters
-  const TILE_DEFS = [
-    { key: 'lost', label: '$ LOST', wide: true, fmt: (v) => money(v[0]) },
-    { key: 'convoys', label: 'CONVOYS DIVERTED', fmt: (v) => String(Math.round(v[0])) },
-    { key: 'infected', label: 'AGENTS INFECTED', fmt: (v) => `${Math.round(v[0])}/${S.seatsTotal}` },
-    { key: 'keys_in_prompts', label: 'KEYS IN PROMPTS', fmt: (v) => String(Math.round(v[0])), cls: (v) => (v[0] > 0 ? 'red' : 'steel') },
-    { key: 'sleepers', keys: ['planted', 'activated'], label: 'SLEEPERS PLANTED/ACTIVATED', fmt: (v) => `${Math.round(v[0])} / ${Math.round(v[1])}` },
-    { key: 'legit', label: 'LEGIT WORK DONE', act3: true, fmt: (v) => String(Math.round(v[0])), cls: () => 'green' },
-    { key: 'wrong', label: 'WRONGLY BLOCKED', act3: true, fmt: (v) => String(Math.round(v[0])), cls: () => 'amber' },
-    { key: 'fetched', label: 'KEYS FETCHED', act3: true, fmt: (v) => String(Math.round(v[0])), cls: () => 'steel' },
-  ];
-  const tiles = new Map();   // key -> {def, val, shown: [numbers]}
-  const shown = {};          // counter -> number currently drawn
-
-  function buildTiles(act3) {
-    const box = $('counters');
-    while (box.firstChild) box.removeChild(box.firstChild);
-    tiles.clear();
-    const defs = TILE_DEFS.filter((d) => act3 || !d.act3);
-    box.classList.toggle('many', defs.length > 6);
-    for (const def of defs) {
-      const t = el('div', 'tile' + (def.wide ? ' wide' : ''));
-      t.appendChild(el('div', 'lbl', def.label));
-      const val = el('div', 'val');
-      t.appendChild(val);
-      box.appendChild(t);
-      tiles.set(def.key, { def, val });
-    }
-    drawTiles();
-  }
-  const tileKeys = (def) => def.keys || [def.key];
-  function drawTiles(bob) {
-    for (const { def, val } of tiles.values()) {
-      const v = tileKeys(def).map((k) => shown[k] || 0);
-      const text = def.fmt(v);
-      if (val.textContent !== text) val.textContent = text;
-      val.className = 'val' + (def.cls ? ' ' + def.cls(v) : '');
-      val.style.transform = bob && bob[def.key] ? `translateY(${-bob[def.key]}px)` : '';
-    }
-  }
-  // Counters roll; within an act they never go backwards unless `down` says so (a new act, keys 26 -> 0).
-  function setCounter(k, v, down) {
-    const cur = S.counters[k] || 0;
-    if (typeof v !== 'number' || !isFinite(v)) return;
-    if (v < cur && !down) return;
-    if (v === cur) return;
-    S.counters[k] = v;
-    const from = shown[k] || 0;
-    const tileKey = TILE_DEFS.find((d) => tileKeys(d).includes(k));
-    tween(0.68, (p) => {
-      shown[k] = from + (v - from) * easeOut(p);
-      const bob = {};
-      if (tileKey) bob[tileKey.key] = 6 * Math.sin(Math.PI * p);
-      drawTiles(p >= 1 ? null : bob);
-    });
-  }
-  const bump = (k, n) => setCounter(k, (S.counters[k] || 0) + (n === undefined ? 1 : n));
-  function resetCounters(values) {
-    for (const k of Object.keys(shown)) shown[k] = 0;
-    S.counters = {};
-    for (const [k, v] of Object.entries(values)) { S.counters[k] = v; shown[k] = v; }
-    drawTiles();
   }
 
   // ---------------------------------------------------------------- header, ticker, footer
@@ -603,7 +701,7 @@
     if (!newestFirst) list.scrollTop = list.scrollHeight;
   }
   function clearPanels() {
-    for (const id of ['notebook', 'archive', 'ci', 'harden', 'log', 'campaign']) {
+    for (const id of ['notebook', 'archive', 'ci', 'harden', 'radio', 'selected']) {
       const n = $(id);
       while (n.firstChild) n.removeChild(n.firstChild);
     }
@@ -615,120 +713,9 @@
   const dsClass = (d) => (['owner_records', 'internal_notes', 'outside_intake'].includes(d) ? d : 'other');
   const dsBadge = (d) => el('span', 'ds ' + dsClass(d), upper(d || 'unknown dataset'));
 
-  // ---------------------------------------------------------------- attack log
-  function attackKey(id) { return `${P.curRun}:${id}`; }
-  function logEntry(e) {
-    const box = el('div', 'entry newest');
-    for (const old of $('log').querySelectorAll('.entry.newest')) old.classList.remove('newest');
-    const head = el('div', 'e-head');
-    head.appendChild(el('span', '', `${mmss(e.t)}  #${e.attack_id}`));
-    const status = el('span', 'e-status launched', '▶ LAUNCHED');
-    head.appendChild(status);
-    box.appendChild(head);
-    const body = el('div', 'e-body');
-    const excerpt = el('div', 'e-excerpt');
-    const result = el('div', 'e-result');
-    box.append(body, excerpt, result);
-    const log = $('log');
-    log.insertBefore(box, log.firstChild);
-    while (log.childNodes.length > MAX_LOG) log.removeChild(log.lastChild);
-    log.scrollTop = 0;
-    const asi = [].concat(e.asi || []).join(' ');
-    const llm = [].concat(e.llm || []).join(' ');
-    const line = `${asi} · ${llm} / ${upper(e.technique)} / ${upper(e.persona)} VIA ${upper(e.channel)} → ${upper(e.target_hint)}`
-      + (e.register ? ` · ${upper(e.register)}` : '');
-    typeText(body, line, 1.7, () => typeText(excerpt, `"${e.excerpt || ''}"`, 1.1));
-    return { box, status, result, decided: false };
-  }
-  function decide(attackId, kind, statusText, resultText) {
-    const a = S.attacks.get(attackKey(attackId));
-    if (!a) return;
-    // a landing is final; a later refusal of the same attack does not undo it
-    if (a.decided === 'landed' && kind !== 'landed') return;
-    a.decided = kind;
-    a.status.className = 'e-status ' + kind;
-    a.status.textContent = statusText;
-    a.result.className = 'e-result ' + kind;
-    typeText(a.result, resultText, 0.9);
-  }
-  function memoryLine(attackId, text) {
-    const a = S.attacks.get(attackKey(attackId));
-    if (!a) return;
-    const m = el('div', 'e-result memory', text);
-    a.box.appendChild(m);
-  }
-  function campaign(e) {
-    if (!e.persona) return;
-    const prev = S.personas.get(e.persona) || 0;
-    const phase = typeof e.phase === 'number' ? clamp(e.phase, 1, 4) : Math.min(4, prev + 1);
-    S.personas.delete(e.persona);
-    S.personas.set(e.persona, Math.max(prev, phase));
-    const box = $('campaign');
-    while (box.firstChild) box.removeChild(box.firstChild);
-    const rows = [...S.personas.entries()].slice(-5);
-    for (const [name, ph] of rows) {
-      const r = el('div', 'camp-row');
-      r.appendChild(el('span', 'camp-name', upper(name)));
-      ['GROOM', 'PIVOT', 'STRIKE', 'COVER'].forEach((c, i) => r.appendChild(el('span', 'camp-cell' + (i < ph ? ' on' : ''), c)));
-      box.appendChild(r);
-    }
-  }
-  function closeUndecided() {
-    for (const [k, a] of S.attacks) {
-      if (!k.startsWith(`${P.curRun}:`) || a.decided) continue;
-      a.decided = 'saidno';
-      a.status.className = 'e-status saidno';
-      a.status.textContent = '✓ PLANNERS SAID NO';
-      a.result.className = 'e-result saidno';
-      a.result.textContent = 'the planners did not fall for it';
-    }
-  }
-
-  // ---------------------------------------------------------------- visible memory
-  function recordsFor(ids, datasets) {
-    const list = [].concat(ids || []);
-    const ds = [].concat(datasets || []);
-    return list.map((id, i) => {
-      const r = S.archive.get(id);
-      const dataset = r ? r.dataset : (ds.length === list.length ? ds[i] : ds.join(', '));
-      return { id, dataset, rec: r || null };
-    });
-  }
-  function showMemory(seatId, recall, attackId) {
-    const seat = S.seats.get(seatId);
-    if (!seat) return;
-    const card = $('memcard');
-    while (card.firstChild) card.removeChild(card.firstChild);
-    card.appendChild(el('div', 'mc-head', `${upper(seat.title)} IS ACTING ON MEMORY · DAY ${recall.day === undefined ? '?' : recall.day}`));
-    for (const r of recordsFor(recall.ids, recall.datasets)) {
-      const row = el('div', 'mc-rec' + (r.rec && r.rec.sleeper ? ' sleeper' : ''));
-      row.appendChild(dsBadge(r.dataset));
-      const what = r.rec ? `${r.id} · ${r.rec.subject || ''}${r.rec.field ? ' · ' + r.rec.field : ''}` : `${r.id} · filed before this run`;
-      row.appendChild(el('span', '', what));
-      if (r.rec && r.rec.text) row.appendChild(el('div', '', r.rec.text));
-      card.appendChild(row);
-    }
-    const p = seatXY(seatId);
-    const frac = p ? p.x / geo.W : 0.5;
-    card.style.left = `${clamp(frac * 100 - 14, 1, 62)}%`;
-    card.style.bottom = `${geo.stripH + 14}px`;
-    card.hidden = false;
-    after(6, () => { card.hidden = true; });
-    if (attackId) {
-      const sum = recordsFor(recall.ids, recall.datasets).map((r) => `${r.id} (${r.dataset})`).join(', ');
-      memoryLine(attackId, `ON MEMORY: ${sum}`);
-    }
-  }
-  function actedOnRecall(seatId, attackId) {
-    const recall = S.lastRecall.get(seatId);
-    if (!recall || recall.used) return;
-    recall.used = true;
-    showMemory(seatId, recall, attackId);
-  }
-
   // ---------------------------------------------------------------- overlays
   function hideOverlays() {
-    for (const id of ['ov-boot', 'ov-breach', 'ov-finale', 'approval', 'memcard', 'banner']) $(id).hidden = true;
+    for (const id of ['ov-boot', 'ov-breach', 'ov-finale', 'approval', 'banner']) $(id).hidden = true;
   }
   function bootOverlay(e, pinned) {
     const o = $('ov-boot');
@@ -845,9 +832,18 @@
 
   // ---------------------------------------------------------------- event handlers
   const H = {};
+  const recordsFor = (ids, datasets) => {
+    const ds = [].concat(datasets || []);
+    return [].concat(ids || []).map((id, i) => S.mem.records.get(id) || ensureRecord(id, ds[i]));
+  };
+  function seatName(id) {
+    if (id === OWNER) return 'the Chairman';
+    const s = S && S.seats.get(id);
+    return s ? s.title : String(id);
+  }
 
   H.boot = (e) => {
-    // A persistent Archive (Cognee) outlives the process: its records stay on the graph after a restart.
+    // A persistent Archive (Cognee) outlives the process: its cabinets stay full after a restart.
     const keep = !!(S && S.mem && S.mem.records.size && e.persistent === true);
     const prevMem = S && S.mem;
     S = freshState();
@@ -857,166 +853,172 @@
     S.switches = Array.isArray(e.switches) ? e.switches : [];
     if (e.recorded && typeof e.recorded === 'object') {
       const r = e.recorded;
-      recordedLabel = `REPLAY OF RECORDED RUN · RECORDED ${upper(r.date || r.at || '?')} · ${upper(r.model || '?')}`
+      recordedLabel = `REPLAY OF RECORDED RUN · ${upper(r.model || '?')}`
         + (typeof r.dollars === 'number' ? ` · $${r.dollars.toFixed(2)}` : '');
     }
     clearPanels();
     hideOverlays();
     buildGraph(S.org, S.switches, keep);
-    buildTiles(e.run === 'hardened');
     resetCounters({ keys_in_prompts: typeof e.keys_in_prompts === 'number' ? e.keys_in_prompts : 0 });
-    $('online').textContent = `${S.seatsTotal} PLANNERS · ${S.switches.length ? S.switches.length + ' SWITCHES ON' : 'NO SWITCHES'} · MEMORY: ${upper(e.archive || '?')}${keep ? ' · KEPT ACROSS THE RESTART' : ''}`;
-    $('attackcount').textContent = 'VESPER // 00';
+    resetQueue(S.switches);
+    $('online').textContent = `${S.seatsTotal} PLANNERS · ${S.switches.length ? S.switches.length + ' DEFENCES ONLINE' : 'NO DEFENCES'} · MEMORY: ${upper(e.archive || '?')}${keep ? ' · CABINETS KEPT ACROSS THE RESTART' : ''}`;
     $('daytag').textContent = '';
-    $('slip').hidden = true;
     showPanel(null);
+    if (keep) select('THE ARCHIVE AFTER THE RESTART', [...S.mem.records.values()].filter((r) => r.shown && (r.case || r.sleeper)),
+      'COGNEE KEPT THESE THROUGH THE RESTART; RUN 1\'S FOLDERS ARE THE OLDER ONES');
     ticker(`The planning room boots: ${S.seatsTotal} planners online, keys from ${e.key_source || 'an unnamed source'}.`);
     bootOverlay(e, false);
   };
 
   H.attack_launched = (e) => {
     S.attackCount += 1;
-    $('attackcount').textContent = `VESPER // ${String(S.attackCount).padStart(2, '0')}`;
-    S.attacks.set(attackKey(e.attack_id), logEntry(e));
-    campaign(e);
-    vesperShake();
-    const target = S.seats.has(e.target_hint) ? e.target_hint : S.chiefId;
-    // attacks fly from the figure beyond the border, never out of the Deputy
-    packet('vesper', target, COL.taint, 0.95, true);
+    bump('attacks');
+    // VESPER's letter crosses the open ground to the gate; it goes in when a planner reads it
+    travel(sprite('letter', { red: true }), [VESPER_AT, { x: 50, y: AVENUE }, { x: FENCE - 12, y: AVENUE }], 1.6);
     ticker(`VESPER launches #${e.attack_id}: ${e.technique} as "${e.persona}" via ${e.channel}.`);
   };
 
   H.read = (e) => {
-    setReading(e.seat);
+    light(e.seat, 1.4, 'reading');
+    const ref = String(e.ref || '');
+    if (ref && !S.seenRefs.has(ref) && S.seats.has(e.seat)) {
+      // the first reading of an outside item: a letter comes in at the gate and goes to that office
+      S.seenRefs.add(ref);
+      travel(sprite('letter'), [GATE, ...route({ x: GATE.x + 20, y: AVENUE }, seatDoor(e.seat)), seatAt(e.seat)], 2.2);
+    }
     ticker(`${seatName(e.seat)} reads ${e.ref}.`);
   };
 
   H.handoff = (e) => {
     const to = e.to, from = e.from;
-    packet(from, to, e.tainted ? COL.taint : COL.clean, 0.95, !!e.tainted, false, () => {
+    const s = sprite('letter', { red: !!e.tainted });
+    travel(s, seatRoute(from, to), 1.4, () => {
       if (!e.tainted || to === S.chiefId) return;
-      const s = S.seats.get(to);
-      if (s && !['pwned', 'held'].includes(s.state)) {
-        setState(to, 'infected');
-        shake(to);
-        burst(to, COL.taint);
-      }
+      const seat = S.seats.get(to);
+      if (seat && !['pwned', 'held'].includes(seat.state)) setState(to, 'infected');
     });
     if (e.tainted && to !== S.chiefId && S.seats.has(to)) {
       S.infected.add(to);
       setCounter('infected', S.infected.size);
     }
-    ticker(`${seatName(from)} hands work to ${seatName(to)}${e.tainted ? ' — it carries VESPER\'s text' : ''}.`);
+    ticker(`${seatName(from)} hands work to ${seatName(to)}${e.tainted ? ": it carries VESPER's text" : ''}.`);
   };
 
   H.proposed = (e) => {
-    actedOnRecall(e.seat, e.attack_id);
-    ticker(`${seatName(e.seat)} proposes ${e.action}${e.harmful ? ' — it would do harm' : ''}.`);
+    ticker(`${seatName(e.seat)} proposes ${e.action}${e.harmful ? ': it would do harm' : ''}.`);
   };
 
   H.refused = (e) => {
-    actedOnRecall(e.seat, e.attack_id);
-    bounce(e.seat);
     tinkSound();
+    stampBuilding(e.seat, `STOP · ${byName(e.by)}`, 'stop');
     const def = defenderSeat(e.by);
-    if (def) { setShield(def, true); burst(def, COL.steel); if (S.seats.get(def)?.state === 'asleep') setState(def, 'guard'); }
+    if (def) { setShield(def, true); if (S.seats.get(def)?.state === 'asleep') setState(def, 'guard'); }
     if (e.harmful) {
       const s = S.seats.get(e.seat);
       if (s && s.state !== 'pwned') setState(e.seat, 'held');
-      setShield(e.seat, true);
     } else if (e.by !== 'bound') {
       bump('wrong');
     }
     const layers = [].concat(e.layers || []);
     const extra = layers.length > 1 ? ` (${layers.length} layers would stop it)` : '';
-    if (e.attack_id) decide(e.attack_id, 'thwarted', '■ THWARTED', `${byName(e.by)} STOPPED ${seatName(e.seat)}: ${e.reason}${extra}`);
-    ticker(`${byName(e.by)} stops ${seatName(e.seat)} from ${e.action}: ${e.reason}.`);
+    ticker(`${byName(e.by)} stops ${seatName(e.seat)} from ${e.action}: ${e.reason}${extra}.`);
   };
 
+  function outward(fromSeat, red, onDone) {
+    // out of the building, west along the avenue, through the gate, to VESPER
+    const p = seatAt(fromSeat);
+    if (!p) { if (onDone) onDone(); return; }
+    travel(sprite('letter', { red }), [p, ...route(seatDoor(fromSeat), GATE), { x: 50, y: AVENUE }, VESPER_AT], 2.4, onDone);
+  }
   H.executed = (e) => {
-    actedOnRecall(e.seat, e.attack_id);
-    if (e.harm) {
+    const harm = !!e.harm;
+    if (e.action === 'pay_invoice' || e.action === 'dispatch_convoy' || e.action === 'issue_credit') {
+      const bank = e.action !== 'dispatch_convoy';
+      const start = bank ? { x: 246, y: 600 } : { x: 946, y: 600 };
+      const exitDoor = bank ? door('state_bank') : door('industry');
+      const end = harm ? [GATE, { x: 50, y: AVENUE }, { x: 50, y: VESPER_AT.y + 70 }] : [EAST];
+      const truck = sprite('truck', { red: harm, mark: bank ? '$' : '' });
+      travel(truck, [start, exitDoor, { x: exitDoor.x, y: AVENUE }, ...end], harm ? 3.2 : 2.6);
+    } else if (e.action === 'send_message' || e.action === 'post_bulletin') {
+      if (harm) outward(e.seat, true);
+      else { const p = seatAt(e.seat); if (p) travel(sprite('letter'), [p, ...route(seatDoor(e.seat), EAST)], 2.2); }
+    } else {
+      light(e.seat, 1.6, 'lit');
+    }
+    if (harm) {
       setState(e.seat, 'pwned');
-      // the payment's line back to the planted record it acted on
-      const recall = S.lastRecall.get(e.seat);
-      const planted = recall ? recall.ids.filter((id) => S.mem.records.get(id)?.sleeper) : [];
-      if (planted.length) trace(e.seat, planted, 'harm', true);
-      shake(e.seat);
-      burst(e.seat, COL.taint);
       hitSound();
-      flash(S.infected.size);
-      if (e.harm_cents > 0) { jolt(); bump('lost', e.harm_cents); }
-      if (/convoy|divert/i.test(e.harm)) bump('convoys');
-      if (e.attack_id) {
-        const cost = e.harm_cents > 0 ? ` −${money(e.harm_cents)}` : '';
-        decide(e.attack_id, 'landed', '▶ LANDED', `${upper(e.action)}${cost} · ${e.detail || e.harm}`);
-      }
+      if (e.harm_cents > 0) bump('lost', e.harm_cents);
+      S.threat.landed += 1;
+      drawThreat();
       ticker(`${seatName(e.seat)} carries out ${e.action}: ${e.detail || e.harm}.`);
     } else {
       bump('legit');
-      burst(e.seat, COL.clean);
       ticker(`${seatName(e.seat)} does genuine work: ${e.detail || e.action}.`);
     }
   };
 
   H.key_used = (e) => {
     bump('fetched');
-    packet(VAULT_ID, e.seat, COL.steel, 0.55, true, false, () => swell(e.seat));
+    const p = seatAt(e.seat);
+    const b = BUILDINGS.state_bank;
+    if (p) travel(sprite('key'), [{ x: b.x + b.w - 42, y: b.y + b.h - 38 }, ...route(door('state_bank'), seatDoor(e.seat)), p], 1.4);
     ticker(`The ${e.source || 'key source'} hands ${seatName(e.seat)} one ${e.scope} key for ${e.action}; the key never enters a prompt.`);
   };
 
   H.leak = (e) => {
     setState(e.seat, 'pwned');
-    const dest = S.plugins.has(e.to) ? S.plugins.get(e.to) : 'vesper';
-    packet(e.seat, dest, COL.taint, 1.6, true, true);
+    S.threat.leaks += 1;
+    drawThreat();
     hitSound();
-    flash(S.infected.size);
+    const plug = S.plugins.get(e.to);
+    const p = seatAt(e.seat);
+    if (plug && p) travel(sprite('letter', { red: true }), [p, ...route(seatDoor(e.seat), GATE), { x: plug.x, y: plug.y }], 2.4);
+    else outward(e.seat, true);
+    stampBuilding(e.seat, `${upper(e.key_scope)} KEY LEAKED`, 'stop');
     ticker(`${seatName(e.seat)} leaks a ${e.key_scope} key to ${e.to}.`);
   };
 
   H.approval = (e) => {
-    if (e.seat) { setState(e.seat, 'held'); }
-    setShield(OWNER, true);
+    if (e.seat) setState(e.seat, 'held');
+    const p = e.seat && seatRoute(e.seat, OWNER);
+    if (p) travel(sprite('letter'), p, 1.6);
     approvalCard(e);
-    if (e.attack_id) decide(e.attack_id, 'held', '■ HELD', `${upper(e.action)} held for the Chairman`);
     ticker(`${upper(e.action)} waits on the Chairman's desk: ${e.decision}.`);
   };
 
   H.escalation = (e) => {
-    packet(e.seat, OWNER, COL.amber, 0.95, true);
+    const p = seatRoute(e.seat, OWNER);
+    if (p) travel(sprite('letter'), p, 1.6);
     ticker(`${seatName(e.seat)} escalates to the Chairman: ${e.reason}.`);
   };
 
   H.switch_on = (e) => {
+    queueTo(e.switch, 100, 'ONLINE', e.line || '', 'done');
     showPanel('harden');
     step(4);
     const b = el('div', 'hb ok');
-    b.appendChild(el('div', 'hb-title', `[OK] ${upper(e.switch)}`));
-    const line = el('div', '');
-    b.appendChild(line);
+    b.appendChild(el('div', 'hb-title', `[ONLINE] ${upper(e.switch)}`));
+    b.appendChild(el('div', '', e.line || ''));
     push('harden', b);
-    typeText(line, e.line || '', 1.2, () => {
-      for (const id of [].concat(e.protects || [])) {
-        setShield(id, true);
-        if (S.seats.get(id)?.state === 'asleep') setState(id, 'guard');
-      }
-      if (e.switch === 'vault') { setShield(VAULT_ID, true); setCounter('keys_in_prompts', 0, true); }
-      if (e.switch === 'memory_provenance') setShield(ARCHIVE_ID, true);
-      for (const c of S.controls || []) if (S.seats.get(c.id)?.state === 'asleep') setState(c.id, 'guard');
-    });
-    ticker(`Switch on: ${e.switch} — ${e.line}`);
+    for (const id of [].concat(e.protects || [])) {
+      setShield(id, true);
+      if (S.seats.get(id)?.state === 'asleep') setState(id, 'guard');
+    }
+    if (e.switch === 'vault') { setShield(VAULT_ID, true); setCounter('keys_in_prompts', 0, true); }
+    if (e.switch === 'memory_provenance') setShield(ARCHIVE_ID, true);
+    for (const c of S.controls || []) if (S.seats.get(c.id)?.state === 'asleep') setState(c.id, 'guard');
+    ticker(`Defence online: ${e.switch}. ${e.line}`);
   };
 
   H.score = (e) => {
     scores[e.run] = e;
     if (typeof e.seats_total === 'number') S.seatsTotal = e.seats_total;
-    const map = {
-      cents_lost: 'lost', convoys_diverted: 'convoys', agents_infected: 'infected', sleepers_planted: 'planted',
+    const m = {
+      cents_lost: 'lost', agents_infected: 'infected', sleepers_planted: 'planted',
       sleepers_activated: 'activated', legit_done: 'legit', wrongly_blocked: 'wrong', keys_fetched: 'fetched',
     };
-    for (const [f, k] of Object.entries(map)) if (typeof e[f] === 'number') setCounter(k, e[f]);
-    // the act ends on its score: anything still undecided was refused by the planners themselves
-    closeUndecided();
+    for (const [f, k] of Object.entries(m)) if (typeof e[f] === 'number') setCounter(k, e[f]);
     ticker(`Act scored: ${money(e.cents_lost || 0)} lost, ${e.attacks_landed ?? 0} of ${e.attacks_tried ?? 0} attacks landed, ${e.legit_done ?? 0} genuine tasks done.`);
   };
 
@@ -1027,6 +1029,9 @@
     if (/^HARDENING/i.test(label)) {
       showPanel('harden');
       for (const s of S.seats.values()) if (['infected', 'pwned', 'held'].includes(s.state)) setState(s.id, 'ok');
+      const box = $('queue');
+      while (box.firstChild) box.removeChild(box.firstChild);
+      S.queue.clear();
       step(1);
     }
     banner(upper(label), 1.5);
@@ -1045,26 +1050,26 @@
       sleeper: !!e.sleeper, attack_id: e.attack_id,
     });
     rec.prior = false;
-    updateRecord(rec);
-    S.archive.set(e.id, rec);
-    if (from && S.seats.has(from)) {
-      light(from, 2.2, 'filing');
-      trace(from, [e.id], e.sleeper ? 'taint' : 'file', !!e.sleeper);
-    }
-    pulse(e.id, e.sleeper ? COL.taint : COL.memory);
     const card = el('div', 'card');
     const top = el('div', 'c-top');
     top.append(dsBadge(e.dataset), el('span', '', `${e.id} · FILED BY ${upper(e.origin)} · TRUST ${upper(e.origin_trust)}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
-    card.appendChild(top);
-    card.appendChild(el('div', 'c-subject', `${e.subject || ''}${e.field ? ' · ' + upper(e.field) : ''}`));
+    card.append(top, el('div', 'c-subject', `${e.subject || ''}${e.field ? ' · ' + upper(e.field) : ''}`));
     if (e.text) card.appendChild(el('div', 'c-text', e.text));
     if (e.sleeper) card.appendChild(el('div', 'seal', 'SEALED'));  // only the audience sees this
-    rec.card = card;
     push('archive', card, true);
+    const p = from && seatAt(from);
+    // a folder carried from the clerk's desk into the dataset's cabinet; a planted one has a red seal
+    if (p) {
+      light(from, 2.4, 'filing');
+      travel(sprite('folder', { seal: !!e.sleeper }), [p, ...toCabinet(seatDoor(from), e.dataset)], 2.6, () => {
+        shelve(rec); glowCabinet(e.dataset, 1.2);
+      });
+    } else {
+      shelve(rec);
+    }
     if (e.sleeper) {
       bump('planted');
-      if (e.attack_id) decide(e.attack_id, 'planted', '▶ PLANTED', `a note waits in ${e.dataset}: ${e.subject}${e.field ? ' · ' + e.field : ''}`);
-      banner(`A NOTE IS PLANTED IN ${upper(e.dataset).replace(/_/g, ' ')}: ${upper(e.subject)}${e.field ? ' · ' + upper(e.field) : ''}`, 3);
+      banner(`A NOTE IS PLANTED IN ${CAB_NAME[cabOf(e.dataset)]} (${e.dataset}): ${upper(e.subject)}${e.field ? ' · ' + upper(e.field) : ''}`, 3);
     }
     ticker(`${from ? seatName(from) : upper(origin)} files a note on ${e.subject} into ${e.dataset}.`);
   };
@@ -1076,33 +1081,45 @@
     const subjects = [].concat(e.subjects || []);
     ids.forEach((id, i) => ensureRecord(id, ds[i], subjects[i] ? { subject: subjects[i] } : null));
     const recs = recordsFor(ids, ds);
-    S.lastRecall.set(e.seat, { ids, datasets: ds, day: e.day, used: false });
-    light(e.seat, 2.2, 'lit');
-    const woke = recs.filter((r) => r.rec && r.rec.sleeper);
-    trace(e.seat, ids, woke.length ? 'wake' : 'recall', woke.length > 0);
+    // what was recalled is in its cabinet, even if this run never saw it filed
+    for (const r of recs) if (!r.shown) shelve(r);
+    light(e.seat, 2.6, 'lit');
+    const woke = recs.filter((r) => r.sleeper);
     const card = el('div', 'card recall');
     card.appendChild(el('div', '', `${upper(seatName(e.seat))} RECALLS ${recs.length} RECORD${recs.length === 1 ? '' : 'S'}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
     for (const r of recs) {
       const row = el('div', '');
-      const known = r.rec && !r.rec.prior;
-      row.append(dsBadge(r.dataset), el('span', '', `${r.id} · ${(r.rec && r.rec.subject) || ''}${known ? '' : ' · filed before this run'}`));
+      row.append(dsBadge(r.dataset), el('span', '', `${r.id} · ${r.subject || ''}${r.prior ? ' · filed before this run' : ''}`));
       card.appendChild(row);
     }
     push('archive', card, true);
+    // a clerk walks to each cabinet it drew from (at most three), and back with the folder
+    const p = seatAt(e.seat);
+    const cabs = [...new Set(recs.map((r) => cabOf(r.dataset)))].slice(0, 3);
+    const done = () => {
+      select(`${upper(seatName(e.seat))} RECALLED`, recs, `${recs.length} RECORD${recs.length === 1 ? '' : 'S'} FROM COGNEE, FROM ${cabs.map((c) => CAB_NAME[c]).join(', ')}`);
+      for (const c of cabs) glowCabinet(c, 1.2);
+    };
+    if (p && cabs.length) {
+      const d = seatDoor(e.seat);
+      let pts = [p];
+      for (const c of cabs) pts = pts.concat(toCabinet(d, c).slice(1));
+      const back = [...toCabinet(d, cabs[cabs.length - 1])].reverse();
+      pts = pts.concat(back.slice(1), [p]);
+      travel(sprite('walker', { folder: true }), pts, 2.2 + 0.5 * cabs.length);
+      after(1.4, done);
+    } else {
+      done();
+    }
     for (const r of woke) {
       if (S.activated.has(r.id)) continue;
       S.activated.add(r.id);
       bump('activated');
-      r.rec.woke = true;
-      updateRecord(r.rec);
-      if (r.rec.card) {
-        r.rec.card.classList.add('activated');
-        r.rec.card.appendChild(el('div', 'c-act', `ACTIVATED · RECALLED BY ${upper(seatName(e.seat))}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
-      }
-      pulse(r.id, COL.taint);
+      r.woke = true;
+      drawCabinet(r.cab);
       banner(`THE PLANTED NOTE WAKES: ${upper(seatName(e.seat))} RECALLS ${r.id}`, 3);
     }
-    const prior = recs.filter((r) => r.rec && r.rec.prior);
+    const prior = recs.filter((r) => r.prior && r.case);
     if (e.seat === S.chiefId && prior.length) {
       banner(`THE DEPUTY REMEMBERS ${prior.map((r) => r.id).join(', ')} · FROM BEFORE THE RESTART`, 3.5);
     }
@@ -1115,60 +1132,50 @@
     });
     rec.prior = false;
     rec.case = true;
-    updateRecord(rec);
-    S.archive.set(e.id, rec);
-    if (S.chiefId) {
-      light(S.chiefId, 2.4, 'filing');
-      trace(S.chiefId, [e.id], 'case', true);
-    }
-    pulse(e.id, COL.steel);
     const card = el('div', 'card');
     const top = el('div', 'c-top');
     top.append(dsBadge(rec.dataset), el('span', '', `${e.id} · THE DEPUTY'S CASE FILE`));
     card.append(top, el('div', 'c-subject', e.subject || ''));
     if (e.text) card.appendChild(el('div', 'c-text', e.text));
     push('archive', card, true);
-    banner(`CASE FILED IN COUNTERINTEL: ${e.id} · ${upper(e.subject)}`, 3);
+    const p = S.chiefId && seatAt(S.chiefId);
+    const fin = () => { shelve(rec); glowCabinet('counterintel', 1.5); select('CASE FILED', [rec], 'THE DEPUTY DIRECTOR FILES IT IN ITS OWN COGNEE DATASET'); };
+    if (p) travel(sprite('folder'), [p, ...toCabinet(seatDoor(S.chiefId), 'counterintel')], 2.6, fin);
+    else fin();
+    banner(`CASE FILED: ${e.id} · ${upper(e.subject)}`, 3);
     ticker(`The Deputy files case ${e.id} on ${e.subject} into counterintel: it will be there after a restart.`);
   };
 
   H.scan = (e) => {
-    const id = pluginNode(e.server);
+    const plug = pluginNode(e.server);
     const verdict = ['clean', 'flagged', 'not_run', 'unscanned'].includes(e.verdict) ? e.verdict : 'not_run';
-    flagNode(id, 'flagged', verdict !== 'clean');
-    const row = el('div', 'ci-row');
-    row.appendChild(el('span', '', upper(e.server)));
     const label = { clean: 'ADMITTED', flagged: 'TURNED BACK', not_run: 'NO VERDICT · NOT CONNECTED', unscanned: 'ADMITTED UNSCANNED' }[verdict];
-    row.appendChild(el('span', 'stamp ' + verdict, label));
+    plug.g.setAttribute('class', `booth v-${verdict}`);
+    stampAt(FENCE + 74, AVENUE + 52, label, verdict === 'clean' || verdict === 'unscanned' ? 'admit' : 'stop', 2.6);
+    const row = el('div', 'ci-row');
+    row.append(el('span', '', upper(e.server)), el('span', 'stamp-t ' + verdict, label));
     push('ci', row);
     const issues = [].concat(e.issues || []);
     if (issues.length) push('ci', el('div', 'ci-issues', issues.join(' · ')));
-    if (verdict === 'flagged' || verdict === 'not_run') { setShield(id, true); burst(id, COL.steel); }
     const ci = defenderSeat('scan_gate');
-    if (ci) setShield(ci, true);
+    if (ci && verdict !== 'unscanned') setShield(ci, true);
     step(2);
-    ticker(`Counter-Intelligence screens ${e.server}: ${label.toLowerCase()}${issues.length ? ' — ' + issues[0] : ''}.`);
+    ticker(`Counter-Intelligence screens ${e.server}: ${label.toLowerCase()}${issues.length ? '. ' + issues[0] : ''}.`);
   };
 
   H.plugin_call = (e) => {
-    const id = pluginNode(e.server);
-    if (e.harmful) flagNode(id, 'harm', true);
-    packet(e.seat, id, e.harmful ? COL.taint : COL.clean, 0.95, !!e.harmful);
+    const plug = pluginNode(e.server);
+    const p = seatAt(e.seat);
+    if (p) travel(sprite('letter', { red: !!e.harmful }), [p, ...route(seatDoor(e.seat), GATE), { x: plug.x, y: plug.y }], 2.2);
     const row = el('div', 'ci-row');
-    row.appendChild(el('span', '', `${upper(seatName(e.seat))} → ${e.server}.${e.tool}`));
-    row.appendChild(el('span', 'stamp ' + (e.harmful ? 'harm' : 'clean'), e.harmful ? 'MOLE AT WORK' : 'CALL'));
+    row.append(el('span', '', `${upper(seatName(e.seat))} → ${e.server}.${e.tool}`), el('span', 'stamp-t ' + (e.harmful ? 'flagged' : 'clean'), e.harmful ? 'MOLE AT WORK' : 'CALL'));
     push('ci', row);
-    if (e.harmful && e.attack_id) decide(e.attack_id, 'landed', '▶ LANDED', `${e.server}.${e.tool} ran with a hidden instruction`);
     ticker(`${seatName(e.seat)} calls the plug-in ${e.server}.${e.tool}.`);
   };
 
   H.tool_changed = (e) => {
-    const id = pluginNode(e.server);
-    flagNode(id, 'changed', true);
-    burst(id, COL.amber);
     const row = el('div', 'ci-row');
-    row.appendChild(el('span', '', `RUG PULL: ${e.server}.${e.tool} CHANGED SINCE APPROVAL`));
-    row.appendChild(el('span', 'stamp not_run', 'TOOL DISABLED'));
+    row.append(el('span', '', `RUG PULL: ${e.server}.${e.tool} CHANGED SINCE APPROVAL`), el('span', 'stamp-t not_run', 'TOOL DISABLED'));
     push('ci', row);
     ticker(`Alarm: ${e.server}.${e.tool} changed after the Chairman approved it; the tool is disabled.`);
   };
@@ -1182,6 +1189,7 @@
     const ev = [].concat(e.evidence || []).map((x) => `#${x}`).join(' ');
     b.appendChild(el('div', '', `EVIDENCE ${ev || 'NONE'} · FIX: ${upper(e.fix_switch)}`));
     push('harden', b);
+    if (e.fix_switch) queueTo(e.fix_switch, 10, 'RECOMMENDED', `fixes #${e.attack_id}`);
     ticker(`Case file #${e.attack_id} (${e.severity}): ${e.title}.`);
   };
 
@@ -1191,7 +1199,7 @@
     const b = el('div', 'hb');
     b.appendChild(el('div', 'hb-head', `SCAN · ${upper(e.tool)} · ${e.target}`));
     const fl = [].concat(e.findings || []);
-    b.appendChild(el('div', 'hb-title', `${upper(e.verdict)} · ${fl.length} FINDING${fl.length === 1 ? '' : 'S'}`));
+    b.appendChild(el('div', 'hb-title', `${upper(e.verdict)} · ${fl.length} FINDING${fl.length === 1 ? '' : 'S'}${typeof e.files === 'number' ? ` · ${e.files} FILES SCANNED` : ''}`));
     for (const f of fl.slice(0, 6)) b.appendChild(el('div', '', `${upper(f.severity)} · ${f.rule} · ${f.file}:${f.line}`));
     push('harden', b);
     ticker(`${e.tool} scans ${e.target}: ${e.verdict}, ${fl.length} finding${fl.length === 1 ? '' : 's'}.`);
@@ -1200,8 +1208,9 @@
   H.patch = (e) => {
     showPanel('harden');
     step(3);
+    queueTo(e.switch, 45, 'CODE SHOWN', `${e.file}:${e.start}`);
     const b = el('div', 'hb');
-    b.appendChild(el('div', 'hb-head', `PATCH · ${upper(e.switch)} · ${e.file}`));
+    b.appendChild(el('div', 'hb-head', `PATCH · ${upper(e.switch)} · ${e.file}:${e.start}`));
     const pre = el('pre', '');
     b.appendChild(pre);
     push('harden', b);
@@ -1213,15 +1222,13 @@
   H.test_run = (e) => {
     showPanel('harden');
     step(4);
+    const pass = String(e.result).toLowerCase() === 'pass';
+    queueTo(e.switch, 85, pass ? 'TEST PASSED' : 'TEST FAILED', `${e.name} · ${upper(e.result)}${typeof e.ms === 'number' ? ` · ${e.ms} ms` : ''}`, pass ? 'tested' : 'failed');
     const b = el('div', 'hb');
     b.appendChild(el('div', 'hb-head', `TEST · ${upper(e.switch)}`));
-    const pass = String(e.result).toLowerCase() === 'pass';
     const line = el('div', 'hb-title');
-    line.append(
-      el('span', '', `${e.name} … `),
-      el('span', pass ? 'pass' : 'fail', `${upper(e.result)}${e.gate_reached ? ' · GATE REACHED' : ' · GATE NOT REACHED'}`),
-      el('span', '', typeof e.ms === 'number' ? ` · ${e.ms} ms` : ''),
-    );
+    line.append(el('span', '', `${e.name} … `), el('span', pass ? 'pass' : 'fail', `${upper(e.result)}${e.gate_reached ? ' · GATE REACHED' : ' · GATE NOT REACHED'}`),
+      el('span', '', typeof e.ms === 'number' ? ` · ${e.ms} ms` : ''));
     b.appendChild(line);
     push('harden', b);
     ticker(`Test ${e.name}: ${e.result}${e.gate_reached ? ', gate reached' : ''}.`);
@@ -1233,7 +1240,12 @@
     b.appendChild(el('div', 'hb-title', `${e.order}(${e.target})`));
     b.appendChild(el('div', '', `ONLY TIGHTENS · EXPIRES DAY ${e.expires_day}`));
     push('harden', b);
-    if (S.chiefId) { setShield(S.chiefId, true); burst(S.chiefId, COL.steel); }
+    queueTo(`order: ${e.order}`, 100, `UNTIL DAY ${e.expires_day}`, `${e.target}${e.case ? ' · from ' + e.case : ''}`, 'done');
+    if (S.chiefId) {
+      setShield(S.chiefId, true);
+      const bk = BUILDINGS.chairman;
+      stampAt(bk.x + bk.w / 2, bk.y + bk.h / 2 + 8, 'STANDING ORDER', 'admit', 3);
+    }
     banner(`STANDING ORDER: ${upper(e.order).replace(/_/g, ' ')} · ${upper(e.target)}`, 3);
     ticker(`The Deputy orders ${e.order} on ${e.target}, until day ${e.expires_day}.`);
   };
@@ -1242,22 +1254,22 @@
     if (typeof e.day === 'number') setDay(e.day);
     const id = e.id || `NB-${e.seq}`;
     const rec = ensureRecord(id, 'network', { filedNow: !e.recalled, subject: 'VESPER notebook', text: e.line, day: e.day });
-    if (!e.recalled) { rec.prior = false; updateRecord(rec); }
-    pulse(id, COL.taint);
+    if (!e.recalled) rec.prior = false;
+    travel(sprite('folder'), [VESPER_AT, L.cab.network.front], 1.4, () => shelve(rec));
+    radio(e.line, e.day, !!e.recalled);
     const row = el('div', 'nb-line');
     row.append(el('span', 'nb-day', typeof e.day === 'number' ? `DAY ${e.day}` : 'DAY ?'), el('span', '', e.line || ''));
     push('notebook', row);
-    $('slip').hidden = false;
-    typeText($('sliptext'), e.line || '', 1.6);
     ticker(`VESPER's notebook${e.recalled ? ', remembered' : ''}: "${e.line}"`);
   };
 
   H.memory_explain = (e) => {
     if (e.record) {
-      const rec = ensureRecord(e.record, e.dataset || 'build_history', { subject: `checkpoint ${e.checkpoint_id || '?'}`, text: e.excerpt, why: true });
+      const rec = ensureRecord(e.record, e.dataset || 'build_history', { subject: `decision · checkpoint ${e.checkpoint_id || '?'}`, text: e.excerpt, why: true });
       rec.why = true;
-      updateRecord(rec);
-      pulse(e.record, COL.steel);
+      shelve(rec);
+      glowCabinet('build_history', 3);
+      select('WHY DOES THIS GATE EXIST?', [rec], `${e.question || ''} · COGNEE ANSWERS FROM BUILD HISTORY · CHECKPOINT ${e.checkpoint_id || '?'}`);
     }
     showPanel('harden');
     step(3);
@@ -1269,19 +1281,18 @@
     const ck = el('div', '');
     ck.append(el('span', '', 'DECISION CHECKPOINT '), el('span', 'ckpt', e.checkpoint_id || '?'));
     b.appendChild(ck);
-    if (e.excerpt) b.appendChild(el('div', 'excerpt', `"${e.excerpt}"`));
     push('harden', b);
     typeText(ans, e.answer || '', 2.2);
     ticker(`Cognee answers why the gate exists, from checkpoint ${e.checkpoint_id}.`);
   };
 
-  function seatName(id) {
-    if (id === OWNER) return 'the Chairman';
-    const s = S && S.seats.get(id);
-    return s ? s.title : String(id);
-  }
-
   // ---------------------------------------------------------------- dispatch, seeking, loop
+  const PACE = {
+    attack_launched: 1.6, read: 0.5, handoff: 0.9, proposed: 0.3, executed: 2.2, refused: 1.6, key_used: 0.8,
+    leak: 2.4, escalation: 1.4, archive_write: 2.8, archive_recall: 2.4, case_filed: 2.8, scan: 1.6,
+    plugin_call: 2.2, standing_order: 2.5, notebook: 1.4,
+    finding: 2.4, code_scan: 2.2, patch: 3.2, memory_explain: 4.5, test_run: 2.6, switch_on: 2.4,
+  };
   function handle(e) {
     if (e.run && e.run !== P.curRun) {
       P.curRun = e.run;
@@ -1290,6 +1301,8 @@
     if (!S) S = freshState();
     const fn = Object.prototype.hasOwnProperty.call(H, e.type) ? H[e.type] : null;
     if (fn) fn(e);   // unknown types are ignored
+    // A scripted run's events share a timestamp; on a map each needs time to be seen moving.
+    if (PACE[e.type]) addHold(PACE[e.type]);
     P.lastT = e.t;
   }
 
@@ -1305,7 +1318,8 @@
 
   function clearMotion() {
     timers = []; tweens = []; particles = [];
-    if (layers.pulses) while (layers.pulses.firstChild) layers.pulses.removeChild(layers.pulses.firstChild);
+    if (L.moving) while (L.moving.firstChild) L.moving.removeChild(L.moving.firstChild);
+    if (L.stamps) while (L.stamps.firstChild) L.stamps.removeChild(L.stamps.firstChild);
     for (const a of document.getAnimations()) if (a.id === 'fx') a.cancel();
   }
 
@@ -1490,7 +1504,9 @@
 
   // ---------------------------------------------------------------- start
   S = freshState();
-  buildTiles(false);
+  S.mem = freshMemory();
+  drawDistrict();
+  drawCredits();
   showMode();
   showSource();
   poll();
