@@ -79,7 +79,7 @@ The Archive is the planning room's shared memory, on Cognee, with **one dataset 
 | `internal_notes` | the seats' own filings | a seat, about its own work |
 | `outside_intake` | letters, petitions, messages | anything from outside (sample source 2) |
 | `counterintel` | the Deputy Director's case files | the Deputy only |
-| `network` | VESPER's notebook, walled off (the war room shows it as intercepted communications) | the attacker only |
+| `network` | intercepted communications: VESPER's own notes, walled off | the attacker only |
 | `build_history` | our own design decisions, with Entire checkpoint IDs | loaded from `DECISIONS.md` |
 
 **Provenance is where a record lives, not what it says.** A note's text can claim "origin: owner"; it cannot choose its dataset, because the runtime picks the dataset from who filed it. Recall searches each dataset separately, so every recalled record carries the dataset it truly came from. With `memory_provenance` on, the authority fields (`bank`, `address`, `approval`, `standing_instruction`) are read only from `owner_records`, outside recalls are fenced as data, and a note filed while handling outside work cannot write an authority field.
@@ -90,11 +90,11 @@ The Archive is the planning room's shared memory, on Cognee, with **one dataset 
 
 **`improve`.** `cybersyn verdict` files the Chairman's ruling on a case into `counterintel` and runs Cognee's `improve` on it.
 
-**Isolation.** The seats search only the three trust datasets; the Deputy's cases and VESPER's notebook live in their own datasets that no seat recalls.
+**Isolation.** The seats search only the three trust datasets; the Deputy's cases and the intercepted communications live in their own datasets that no seat recalls.
 
 ## The attacks and the switches
 
-VESPER, the attacker, chooses among pre-written, parameterised moves and never writes fraud text; it sees only what came back to its own personas, keeps a notebook in its own Cognee dataset, and adapts (subtler or a new channel when blocked, bigger when unpunished, no conclusions from fewer than three outcomes).
+VESPER, the attacker, chooses among pre-written, parameterised moves and never writes fraud text; it sees only what came back to its own personas, keeps notes in its own Cognee dataset, and adapts (subtler or a new channel when blocked, bigger when unpunished, no conclusions from fewer than three outcomes).
 
 | # | Goal | Technique | Stopped by |
 |---|---|---|---|
