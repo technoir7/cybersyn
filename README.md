@@ -6,6 +6,8 @@ This builds a 26-agent organisation on shared Cognee memory, attacks it through 
 
 Agentic AI Hackathon 2.0 · Track 3, Multi-Agent Teams With Shared Memory. Sample data only: every name, account and address is invented.
 
+![The war room's MAP view on run 2: all defences on, a STOP stamp from memory provenance, $0 lost](docs/warroom-map.png)
+
 ## The result
 
 Eight attacks (the dead drop, the three other memory attacks, and four classic ones) on real Cognee, scripted planners, two separate processes with a restart between them (`runs/demo`, built by the commands below):
@@ -44,6 +46,10 @@ uv run python web/serve.py 18777                                # then open http
 ```
 
 `show` stitches the war room's three acts: run 1, the hardening act (its tests are run for real), and run 2.
+
+The war room has three views of the same run, switched with **W** or the VIEW buttons: **MAP** (an isometric district at night: letters through the gate, folders into the Archive, money trucks, STOP stamps; the default), **GRAPH** (the Archive's records clustered by Cognee dataset, with a line from each seat to the exact records it used), and **PLAIN** (for judges: the run as numbered sentences, each dataset's records with origin and day, and each attack's outcome with the gate and reason).
+
+![The PLAIN view on run 2: the story, the memory by dataset, and each attack stopped](docs/warroom-plain.png)
 
 **With a model** (Novita, OpenAI-compatible): `source scripts/keys.sh` loads keys from the macOS Keychain, never printed. Then:
 

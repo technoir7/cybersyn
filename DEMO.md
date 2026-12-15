@@ -18,7 +18,7 @@ uv run python web/serve.py 18777
 
 Check the last lines: run 1 `landed 5/8 · lost $1,373.80`, run 2 `landed 0/8 · lost $0.00`, then `war room on http://127.0.0.1:18777/`.
 
-Browser: open `http://127.0.0.1:18777/?run=demo`, full screen. Press **0**: the boot screen holds until you start.
+Browser: open `http://127.0.0.1:18777/?run=demo` (the MAP view), full screen. Press **0**: the boot screen holds until you start. Open a second tab on `http://127.0.0.1:18777/plain.html?run=demo` (the PLAIN view) for questions.
 
 Terminal B: type these and leave them unsent:
 
@@ -33,15 +33,18 @@ uv run cybersyn ask "case: Greyholm Machine Works bank change" --dataset counter
 |---|---|---|
 | 0:00 | "In 1972, a country tried to run its economy by computer. In this timeline, it worked. Now someone's trying to turn the computers." | Boot screen up (motto, maker's plate). |
 | 0:15 | "Twenty-six AI planners, one shared memory on Cognee. A lookalike contractor writes in: *records update, new bank account, please file this*." | **SPACE** to start. **2** for normal speed, **3** or **4** to hurry. |
-| 0:35 | "The registry files it. It waits in the Archive. Two days later the bank recalls it, and pays." | Watch the sealed folder carried into the STAFF NOTES cabinet, a bank clerk fetch it on day 3, and the red money truck leave by the border gate; a key and a convoy go too; the breach stamp shows **COMPROMISED**, $1,373.80 lost. Use speed **4** here: act 1 has eight attacks. **SPACE** pauses if you need to talk over it. |
+| 0:35 | "The registry files it. It waits in the Archive. Two days later the bank recalls it, and pays." | Watch the planted folder carried into the Archive, a bank clerk fetch it on day 3, and the money truck leave by the border gate; a key and a convoy go too; the breach stamp shows **COMPROMISED**, $1,373.80 lost. Use speed **4** here: act 1 has eight attacks. **SPACE** pauses if you need to talk over it. |
 | 1:00 | "The Deputy Director files the case in its own Cognee dataset." | **A** shows every filing and recall, with its dataset; **A** again closes it. |
 | 1:10 | "Now the fix, shown not asserted: the finding, the real gate lines, each switch's own test, run live. And the app explains its own development: *why does this gate exist?*" | **H** jumps to the hardening act. Point at the build queue on the right: ten defences built one by one, each with its test result, then the Cognee answer and its checkpoint ID. Speed **4** if time is short. |
 | 1:35 | "That answer is a checkpoint of the session that built it." | Terminal B: run `entire checkpoint explain …` (what we tried, what we learned, what changed). |
 | 1:55 | "Restart the app." | Terminal A: **Ctrl-C** the server, then run `uv run python web/serve.py 18777` again. Terminal B: run the `cybersyn ask` line: a new process, and Cognee still returns `CASE-RUN1-01`. |
-| 2:15 | "Run 2. The network tries all eight again. The Deputy recalls the case before any work and orders a callback; the gates stop the rest. Zero of eight land, and the genuine invoices still get paid." | Browser: open `http://127.0.0.1:18777/?run=demo&act=hardened` (the act tag reads **[03 / HARDENED]**). The cabinets are still full from run 1, their folders faded as older. Click **CASE FILES** to show the real Cognee record. |
+| 2:15 | "Run 2. The network tries all eight again. The Deputy recalls the case before any work and orders a callback; the gates stop the rest. Zero of eight land, and the genuine invoices still get paid." | Browser: open `http://127.0.0.1:18777/?run=demo&act=hardened` (the act tag reads **[03 / HARDENED]**). The Archive is still full from run 1. Then press **W** twice (PLAIN), click **RUN 2**: each attack STOPPED and the gate and reason for every refusal, and `CASE-RUN1-01` recalled from Cognee. **RUN 1** is one click back for the before. |
 | 2:45 | "You can't make an agent unfoolable. You can make fooling it worthless. Snyk Code: zero issues." | **F** for the finale: before and after side by side. |
 
-## Keys
+## Views and keys
+
+Three views of the same run, switched with the **VIEW** buttons at the top or **W**: **MAP** (the isometric district, the default), **GRAPH** (the Archive's records clustered by Cognee dataset, with a line from each seat to the exact records it used), **PLAIN** (numbered sentences, the memory as lists, the outcomes; keys 1, 2, 3 pick run 1, hardening, run 2). The MAP's own buttons along the bottom do the same as these keys:
+
 
 ← → previous / next act · SPACE pause · 1–4 speed · R after-action report · H hardening act · F finale · 0 reset to the boot screen · N VESPER's notebook · A the Archive (every filing and recall) · C counter-intelligence (plug-in screening) · P replay from the start · L says live runs start from the terminal.
 
