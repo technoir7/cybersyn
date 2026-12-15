@@ -8,8 +8,9 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/warroom.css">
 <link rel="stylesheet" href="/iso.css">
+<link rel="stylesheet" href="/views.css">
 </head>
-<body>
+<body data-view="map">
 <svg class="defs" aria-hidden="true" width="0" height="0">
   <defs>
     <symbol id="vesper" viewBox="0 0 122 96">
@@ -77,6 +78,7 @@
         <path d="M-7 4 -4 -4H-1L-4 4ZM-2 4 1 -4H4L1 4ZM3 4 6 -4H9L6 4Z" fill="currentColor"/>
       </svg> <span>CYBERSYN</span></h1>
       <div id="ticker"><b>WIRE</b><span id="tickertext">The room is quiet.</span></div>
+      <nav data-views class="iso-views"></nav>
       <div class="time"><span id="daytag"></span><span id="clock">T+00:00</span></div>
     </header>
     <section id="body">
@@ -205,5 +207,6 @@
 </main>
 <script src="/iso.js"></script>
 <script src="/warroom.js"></script>
+<script src="/views.js"></script>
 </body>
 </html>

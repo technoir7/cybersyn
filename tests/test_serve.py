@@ -124,7 +124,8 @@ def test_report_pending_until_the_file_exists(roots):
 
 
 def test_only_whitelisted_page_files_are_served(roots):
-    for path in ("/", "/index.html", "/warroom.css", "/warroom.js", "/map.css", "/buttons.js"):
+    for path in ("/", "/index.html", "/iso.html", "/graph.html", "/graph.js", "/plain.html", "/plain.css",
+                 "/plain.js", "/views.css", "/views.js", "/warroom.css", "/warroom.js"):
         assert get(path, roots)[0] == 200
     assert get("/nope.html", roots)[0] == 404
 
@@ -211,3 +212,7 @@ def test_iso_assets_are_explicitly_served(roots, asset, mime):
     assert (status, content_type) == (200, mime + "; charset=utf-8")
     assert body == (REPO / "web" / asset).read_bytes()
     assert get("/subdir/" + asset, roots)[0] == 404
+
+
+def test_the_default_page_is_the_map_view(roots):
+    assert get("/", roots)[2] == (REPO / "web" / "iso.html").read_bytes()

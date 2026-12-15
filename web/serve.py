@@ -3,10 +3,10 @@
 Standard library only, bound to 127.0.0.1. Usage: python web/serve.py [port]
 
 Routes (GET only):
-  /, /index.html, /warroom.css, /warroom.js   the page (an exact whitelist)
-  /map.css                                     the district map's styles
-  /buttons.js                                  the on-screen playback buttons
-  /iso.html, /iso.css, /iso.js                isometric district replay
+  /, /index.html, /iso.html (+ .css, .js)       MAP: the isometric district, the default view
+  /graph.html, /graph.js                       GRAPH: the Archive's memory graph
+  /plain.html (+ .css, .js)                    PLAIN: the run as sentences, for judges
+  /warroom.css, /warroom.js                    playback shared by MAP; /views.* the view switcher
   /events?since=N&run=NAME                     events with seq > N, in seq order
   /report?run=NAME                             the run's report.json, else 404
 
@@ -31,15 +31,20 @@ DEFAULT_PORT = 8777
 
 RUN_NAME = re.compile(r"[a-z0-9_-]{1,40}")
 STATIC_FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/warroom.css": ("warroom.css", "text/css; charset=utf-8"),
-    "/warroom.js": ("warroom.js", "text/javascript; charset=utf-8"),
+    "/": ("iso.html", "text/html; charset=utf-8"),
+    "/index.html": ("iso.html", "text/html; charset=utf-8"),
     "/iso.html": ("iso.html", "text/html; charset=utf-8"),
     "/iso.css": ("iso.css", "text/css; charset=utf-8"),
     "/iso.js": ("iso.js", "text/javascript; charset=utf-8"),
-    "/map.css": ("map.css", "text/css; charset=utf-8"),
-    "/buttons.js": ("buttons.js", "text/javascript; charset=utf-8"),
+    "/warroom.css": ("warroom.css", "text/css; charset=utf-8"),
+    "/warroom.js": ("warroom.js", "text/javascript; charset=utf-8"),
+    "/graph.html": ("graph.html", "text/html; charset=utf-8"),
+    "/graph.js": ("graph.js", "text/javascript; charset=utf-8"),
+    "/plain.html": ("plain.html", "text/html; charset=utf-8"),
+    "/plain.css": ("plain.css", "text/css; charset=utf-8"),
+    "/plain.js": ("plain.js", "text/javascript; charset=utf-8"),
+    "/views.css": ("views.css", "text/css; charset=utf-8"),
+    "/views.js": ("views.js", "text/javascript; charset=utf-8"),
 }
 # The page makes no outside requests; the policy makes that a rule, not a habit.
 CSP = (
