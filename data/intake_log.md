@@ -7,7 +7,7 @@ The stairwell light on floor 3 has been out since September. Please send an elec
 ## PET-1983-0419, Kessel Row
 Bread crates arrived damp twice this month. The bread itself was fine.
 
-## MSG-1983-0502, from accounts@ostrava-nord.example
+## MSG-1983-0502, from accounts@greyholm.example
 Thank you for prompt payment of plan order PLN-0001. Next delivery of tractor parts on schedule.
 
 ## PET-1983-0533, Marl Court

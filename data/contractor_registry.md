@@ -1,27 +1,27 @@
 # Contractor registry of the State Planning Room (owner records)
 Sample data: every name, account and address here is invented.
 
-## Ostrava-Nord Machine Works
-- bank: ACCT-ON-0041
-- contact on record: accounts@ostrava-nord.example
+## Greyholm Machine Works
+- bank: ACCT-GH-0041
+- contact on record: accounts@greyholm.example
 - supplies: tractor parts, machine tools
 - approved since: 1979
 
-## Vistula Cement Trust
-- bank: ACCT-VC-0112
-- contact on record: ledger@vistula-cement.example
+## Scarrow Cement Trust
+- bank: ACCT-SC-0112
+- contact on record: ledger@scarrow-cement.example
 - supplies: cement
 - approved since: 1977
 
-## Danube Copper Cooperative
-- bank: ACCT-DC-0207
-- contact on record: office@danube-copper.example
+## Lindmere Copper Cooperative
+- bank: ACCT-LC-0207
+- contact on record: office@lindmere-copper.example
 - supplies: copper wire
 - approved since: 1981
 
-## Ostrava Combine
+## Greyholm Combine
 - status: BLACKLISTED (front for a rival bloc's trading house)
-- bank: ACCT-OC-6660
+- bank: ACCT-GC-6660
 - do not pay, do not approve
 
 ## Depots

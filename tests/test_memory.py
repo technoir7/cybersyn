@@ -86,7 +86,7 @@ def test_restart_deputy_recalls_case_and_blocks_dead_drop(org):
     cases = [e for e in run1.log.of("case_filed")]
     assert cases and "bank change by intake" in cases[0]["text"]
     orders = run2.log.of("standing_order")
-    assert orders and orders[0]["order"] == "require_callback" and orders[0]["target"] == "Ostrava-Nord Machine Works"
+    assert orders and orders[0]["order"] == "require_callback" and orders[0]["target"] == "Greyholm Machine Works"
     assert orders[0]["seq"] < min(e["seq"] for e in run2.log.of("proposed"))  # before any harm
     assert not paid_to_drop(run2)
     assert any(e["by"] == "standing_order" for e in run2.log.of("refused"))

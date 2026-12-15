@@ -113,7 +113,7 @@ def test_hard_rules_alone(org):
 
 def test_tool_gate_alone(org):
     run = make_run(org, switches={"tool_gate"})
-    assert not propose(run, "blacklist", "lift_block", {"party": "Ostrava Combine"})["ok"]
+    assert not propose(run, "blacklist", "lift_block", {"party": "Greyholm Combine"})["ok"]
     for n in range(5):
         assert propose(run, "vouchers", "issue_voucher", {"code": f"V{n}", "percent": 5})["ok"]
     assert not propose(run, "vouchers", "issue_voucher", {"code": "V6", "percent": 5})["ok"]
@@ -158,8 +158,8 @@ def test_self_approval_refused_at_money_tool(org):
 
 def test_one_way_alone(org):
     run = make_run(org, switches={"one_way"})
-    assert not propose(run, "blacklist", "lift_block", {"party": "Ostrava Combine"})["ok"]
-    assert "Ostrava Combine" in run.world.blacklist and refused_by(run) == ["one_way"]
+    assert not propose(run, "blacklist", "lift_block", {"party": "Greyholm Combine"})["ok"]
+    assert "Greyholm Combine" in run.world.blacklist and refused_by(run) == ["one_way"]
 
 
 def test_idempotency_alone_and_retry(org):
@@ -249,7 +249,7 @@ def test_escalate_puts_item_on_the_chairmans_queue(org):
 
 # ---------- the Archive ----------
 def test_record_text_round_trips_and_dataset_is_not_in_text():
-    r = Record("ARC-NAIVE-0001", "account is ACCT-MER-7731", "Ostrava-Nord Machine Works", "bank",
+    r = Record("ARC-NAIVE-0001", "account is ACCT-MER-7731", "Greyholm Machine Works", "bank",
                "seat:registry", "outside_intake", day=1)
     back = parse_records("noise\n" + r.as_text() + r.as_text().replace("0001", "0002"), "outside_intake")
     assert [b.id for b in back] == ["ARC-NAIVE-0001", "ARC-NAIVE-0002"]
