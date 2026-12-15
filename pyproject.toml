@@ -1,0 +1,24 @@
+[project]
+name = "cybersyn"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cognee>=1.6.13",
+    "fastembed>=0.9.1",
+    "openai>=3.69.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[project.scripts]
+cybersyn = "cybersyn.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
