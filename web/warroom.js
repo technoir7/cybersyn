@@ -1288,7 +1288,7 @@
 
   // ---------------------------------------------------------------- dispatch, seeking, loop
   const PACE = {
-    attack_launched: 1.6, read: 0.5, handoff: 0.9, proposed: 0.3, executed: 2.2, refused: 1.6, key_used: 0.8,
+    attack_launched: 1.6, read: 0.3, handoff: 0.6, proposed: 0.3, executed: 2.2, refused: 1.6, key_used: 0.8,
     leak: 2.4, escalation: 1.4, archive_write: 2.8, archive_recall: 2.4, case_filed: 2.8, scan: 1.6,
     plugin_call: 2.2, standing_order: 2.5, notebook: 1.4,
     finding: 2.4, code_scan: 2.2, patch: 3.2, memory_explain: 4.5, test_run: 2.6, switch_on: 2.4,

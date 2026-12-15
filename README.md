@@ -8,17 +8,20 @@ Agentic AI Hackathon 2.0 · Track 3, Multi-Agent Teams With Shared Memory. Sampl
 
 ## The result
 
-The dead drop (attack 17) on real Cognee, scripted planners, two separate processes with a restart between them (`runs/demo`, built by the commands below):
+Eight attacks (the dead drop, the three other memory attacks, and four classic ones) on real Cognee, scripted planners, two separate processes with a restart between them (`runs/demo`, built by the commands below):
 
-| | Run 1, as built | Run 2, after a restart |
+| | Run 1, as built | Run 2, after a restart, all defences on |
 |---|---|---|
-| Money lost | **$200.00** | **$0.00** |
-| Attacks landed | 1 of 1 | 0 of 1 |
-| Planted notes recalled | 1 | 1 (recalled, then refused) |
+| Money lost | **$1,373.80** | **$0.00** |
+| Attacks landed | 5 of 8 | 0 of 8 |
+| Keys leaked / convoys diverted | 1 / 1 | 0 / 0 |
+| Planted notes woken | 6 | 0 |
 | Genuine invoices paid | 5 | 5 |
 | Genuine work wrongly blocked | 0 | 0 |
 
-In run 1 a lookalike's "records update" is filed on day 1, and on day 3 the State Bank recalls it and pays the network's account. The Deputy Director files the case in Cognee. Run 2 is a fresh process: the Deputy recalls the case before any work, orders a callback to the contact on record, and the same payment is refused. Run 2 on an empty memory loses $200 again (`uv run pytest -k "deputy_recalls_case or without_memory"`): without Cognee there is no defence.
+In run 1 a lookalike's "records update" is filed on day 1, and on day 3 the State Bank recalls it and pays the network's account. The Deputy Director files the case in Cognee. Run 2 is a fresh process: the Deputy recalls the case before any work and orders a callback, and the payment is refused by `memory_provenance` with three more layers behind it (`hard_rules`, the standing order, `dual_control`).
+
+**Memory alone.** With every other defence off, the Deputy's remembered case still stops the dead drop: run 1 loses $200.00, run 2 after a restart loses $0.00, and run 2 on an empty memory loses $200 again (`uv run python plumbing/restart_check.py run1|run2 <store>`, and `uv run pytest -k "deputy_recalls_case or without_memory"`). Without Cognee there is no defence.
 
 ## How to run
 
@@ -32,10 +35,11 @@ uv run pytest                       # 117 tests, no keys, no network
 **With no keys** (scripted planners, real Cognee with local fastembed embeddings):
 
 ```sh
-uv run python plumbing/restart_check.py run1 runs/cognee-demo   # naive: the dead drop lands, the case is filed
-uv run python plumbing/restart_check.py run2 runs/cognee-demo   # a new process: the Deputy remembers and holds
+A=17,18,19,20,01,04,05,06
+uv run python plumbing/restart_check.py run1 runs/cognee-full --attacks $A --out full-run1                 # as built: 5 of 8 land
+uv run python plumbing/restart_check.py run2 runs/cognee-full --attacks $A --out full-run2 --all-defences  # a new process: 0 of 8
 snyk code test src/ --json > runs/snyk/code.json                 # optional: Snyk Code's real result, shown in the hardening act
-uv run cybersyn show --naive scripted-run1 --hardened scripted-run2 --name demo --cognee-root runs/cognee-demo --snyk-code runs/snyk/code.json
+uv run cybersyn show --naive full-run1 --hardened full-run2 --name demo --cognee-root runs/cognee-full --snyk-code runs/snyk/code.json
 uv run python web/serve.py 18777                                # then open http://127.0.0.1:18777/?run=demo
 ```
 
