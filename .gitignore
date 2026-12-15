@@ -12,3 +12,5 @@ tapes/
 *.log
 .DS_Store
 .playwright-mcp/
+# voiceover clips made with the local voice model; not committed
+media/voice/

@@ -1,0 +1,41 @@
+/* The archive-film opening: real history over public-domain photos, then the turn into our fiction.
+   Monochrome, grain, a slow pan on each photo, and a perspective text crawl. No flashing. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #efe3c4;
+  font-family: "Courier Prime", "Courier New", Courier, monospace; }
+.card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2.2vh; opacity: 0; transition: opacity 1.2s ease; z-index: 6; background: #000; }
+.card.on { opacity: 1; }
+.plate-box { border: 2px solid #8d7e5c; padding: 1.6vh 3vw; text-align: center; letter-spacing: 0.4em; font-size: 2.6vh; color: #e9d9ae; }
+.plate-box small { display: block; margin-top: 1vh; font-size: 1.4vh; letter-spacing: 0.18em; color: #a8987a; }
+.card p { margin: 0; letter-spacing: 0.5em; font-size: 2vh; color: #a8987a; }
+#coup p { font-size: 6vh; letter-spacing: 0.3em; color: #d8cfb8; }
+
+#frames { position: fixed; inset: 0; z-index: 1; }
+.frame { position: absolute; inset: -4%; background-size: cover; background-position: center; opacity: 0;
+  filter: grayscale(1) contrast(1.15) brightness(0.62) sepia(0.12); transition: opacity 1.4s ease; }
+.frame.on { opacity: 1; animation: pan var(--dur, 7s) linear forwards; }
+@keyframes pan { from { transform: scale(1.04) translate(-1.2%, 0.8%); } to { transform: scale(1.12) translate(1.2%, -0.8%); } }
+#frames::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0, 0, 0, 0.85) 100%),
+    linear-gradient(transparent 28%, rgba(0, 0, 0, 0.88) 58%, #000 82%); }
+
+/* the crawl: lower part of the screen, tilted back, rising for the whole film */
+#crawl-wrap { position: fixed; left: 0; right: 0; bottom: 0; height: 62vh; z-index: 3; perspective: 60vh; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent 0%, #000 30%, #000 100%); mask-image: linear-gradient(transparent 0%, #000 30%, #000 100%); }
+#crawl { position: absolute; left: 50%; width: min(70vw, 124vh); transform-origin: 50% 100%;
+  transform: translateX(-50%) rotateX(22deg) translateY(var(--y, 0%)); top: 100%;
+  font-size: 4.3vh; line-height: 1.42; font-weight: 700; text-align: justify; text-shadow: 0 0 1vh #000, 0 0 0.3vh #000; }
+#crawl.go { transition: transform var(--crawl, 45s) linear; --y: calc(-100% - 20vh); }
+#crawl p { margin: 0 0 2.2vh; }
+#crawl .head { text-align: center; letter-spacing: 0.3em; color: #ffcf6a; }
+#crawl .turn { text-align: center; font-style: italic; color: #ffcf6a; margin-top: 4vh; }
+
+/* still film grain and scratches; the faint jitter is slower than three changes a second */
+#grain { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0.22; mix-blend-mode: screen;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .85 0 0 0 0 .75 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(3) infinite; }
+@keyframes grain { 0% { background-position: 0 0; } 33% { background-position: -60px 40px; } 66% { background-position: 50px -30px; } }
+@media (prefers-reduced-motion: reduce) { #grain { animation: none; } .frame.on { animation: none; } }
+#credit { position: fixed; left: 1.5vw; bottom: 1.2vh; margin: 0; z-index: 5; font-size: 1.2vh; color: #776c57; letter-spacing: 0.05em; }
+#skip { position: fixed; right: 1.5vw; bottom: 1.2vh; margin: 0; z-index: 5; font-size: 1.2vh; color: #776c57; letter-spacing: 0.15em; }

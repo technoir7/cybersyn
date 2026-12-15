@@ -125,7 +125,7 @@ def test_report_pending_until_the_file_exists(roots):
 
 def test_only_whitelisted_page_files_are_served(roots):
     for path in ("/", "/index.html", "/iso.html", "/graph.html", "/graph.js", "/plain.html", "/plain.css",
-                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/titles.js", "/fit.css", "/fit.js", "/warroom.css", "/warroom.js"):
+                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/titles.js", "/history.html", "/history.css", "/history.js", "/archive/telex-bank.jpg", "/archive/teletype.jpg", "/archive/computer-room.jpg", "/archive/keypunch.jpg", "/archive/document-room.jpg", "/archive/exchange-board.jpg", "/fit.css", "/fit.js", "/warroom.css", "/warroom.js"):
         assert get(path, roots)[0] == 200
     assert get("/nope.html", roots)[0] == 404
 
