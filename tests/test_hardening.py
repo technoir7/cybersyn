@@ -33,8 +33,20 @@ def test_explain_finds_the_decision_checkpoint():
     arc = MemoryArchive()
     for r in decision_records():
         arc.note(r.text, r.subject, r.field, r.origin, r.dataset, rid=r.id)
-    ans = H.explain(arc, "memory_provenance")
-    assert ans["checkpoint_id"] and ans["dataset"] == "build_history"
+    ans = H.explain(arc, H.EXPLAIN)
+    assert ans["checkpoint_id"] == "01M9XPKZQS910ZQ6RJ05D2PPHK" and ans["dataset"] == "build_history"
+
+
+def test_act_asks_why_the_explained_gate_exists_even_when_it_is_not_switched_on(org):
+    """The demo's re-test runs adaptive_command only; the "why" beat still shows a real checkpoint."""
+    arc = MemoryArchive()
+    for r in decision_records():
+        arc.note(r.text, r.subject, r.field, r.origin, r.dataset, rid=r.id)
+    log = EventLog("harden")
+    H.act(log, org, [], A.BY_ID, ["adaptive_command"], arc, run_tests=False)
+    why = log.of("memory_explain")
+    assert [e["switch"] for e in why] == [H.EXPLAIN] and why[0]["checkpoint_id"]
+    assert any(e["switch"] == H.EXPLAIN for e in log.of("patch"))
 
 
 def test_act_emits_every_step_and_runs_a_real_test(org):

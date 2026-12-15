@@ -42,6 +42,9 @@ TESTS = {
     "scan_gate": "scan_gate",
 }
 CHECKPOINT = re.compile(r"checkpoint: ([0-9A-Z]{20,})")
+# The gate the act asks Cognee about. Our earliest decisions predate Entire's checkpoints; this
+# one was decided under a checkpoint, so its answer can be opened in Entire.
+EXPLAIN = "scan_gate"
 
 
 def protects(org: Org, switch: str) -> list[str]:
@@ -178,11 +181,14 @@ def act(log, org: Org, naive_events: list[dict], attacks, switches: list[str], a
     for scan in scans or [{"tool": "snyk-code", "target": "src/", "verdict": "not_run",
                            "findings": [], "reason": "no scan result supplied (snyk not authenticated)"}]:
         log.emit("code_scan", **scan)
+    if archive is not None:
+        if EXPLAIN not in switches:
+            for p in patch_lines(EXPLAIN):
+                log.emit("patch", switch=EXPLAIN, file=p["file"], start=p["start"], lines=p["lines"])
+        log.emit("memory_explain", switch=EXPLAIN, **explain(archive, EXPLAIN))
     for sw in [s for s in ORDER if s in switches]:
         for p in patch_lines(sw):
             log.emit("patch", switch=sw, file=p["file"], start=p["start"], lines=p["lines"])
-        if archive is not None and sw in ("memory_provenance", "adaptive_command"):
-            log.emit("memory_explain", switch=sw, **explain(archive, sw))
         if run_tests:
             log.emit("test_run", **run_test(sw))
         log.emit("switch_on", switch=sw, line=LINES[sw], protects=protects(org, sw))
