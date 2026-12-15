@@ -169,6 +169,28 @@ def explain(archive: BaseArchive, switch: str) -> dict:
             "record": rec.id}
 
 
+SARIF_LEVELS = {"error": "high", "warning": "medium", "note": "low"}
+
+
+def code_scan_from_sarif(report, target: str) -> dict:
+    """A code_scan event from `snyk code test --json` (SARIF). Anything else is refused, not guessed."""
+    try:
+        run = report["runs"][0]
+        if run["tool"]["driver"]["name"] != "SnykCode":
+            raise ValueError(f"not a Snyk Code report: {run['tool']['driver']['name']!r}")
+        results = run["results"]
+    except (KeyError, IndexError, TypeError) as e:
+        raise ValueError(f"not a Snyk Code SARIF report: missing {e}") from e
+    findings = []
+    for r in results:
+        loc = r["locations"][0]["physicalLocation"]
+        findings.append({"severity": SARIF_LEVELS.get(r.get("level"), "low"), "rule": r["ruleId"],
+                         "file": loc["artifactLocation"]["uri"], "line": loc["region"]["startLine"]})
+    files = sum(c.get("files", 0) for c in (run.get("properties") or {}).get("coverage", []))
+    return {"tool": "snyk-code", "target": target, "verdict": "issues" if findings else "clean",
+            "findings": findings, "files": files}
+
+
 def act(log, org: Org, naive_events: list[dict], attacks, switches: list[str], archive: BaseArchive | None,
         scans: list[dict] | None = None, run_tests: bool = True) -> list[dict]:
     """Emit the hardening act into `log` (run "harden"). Returns the findings."""

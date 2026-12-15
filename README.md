@@ -34,7 +34,8 @@ uv run pytest                       # 117 tests, no keys, no network
 ```sh
 uv run python plumbing/restart_check.py run1 runs/cognee-demo   # naive: the dead drop lands, the case is filed
 uv run python plumbing/restart_check.py run2 runs/cognee-demo   # a new process: the Deputy remembers and holds
-uv run cybersyn show --naive scripted-run1 --hardened scripted-run2 --name demo --cognee-root runs/cognee-demo
+snyk code test src/ --json > runs/snyk/code.json                 # optional: Snyk Code's real result, shown in the hardening act
+uv run cybersyn show --naive scripted-run1 --hardened scripted-run2 --name demo --cognee-root runs/cognee-demo --snyk-code runs/snyk/code.json
 uv run python web/serve.py 18777                                # then open http://127.0.0.1:18777/?run=demo
 ```
 
@@ -118,7 +119,7 @@ The memory-graph war room decision is `01M9XP1D53VEHNTBGXWCYCRC8Z`. Our three ea
 
 ## Security
 
-- **Snyk Code:** 0 issues (`snyk code test`).
+- **Snyk Code:** 0 issues across the 17 Python files in `src/` (`snyk code test src/ --json`). The hardening act reads that real report and shows it; without one it says the scan was not run.
 - **Snyk Open Source:** 18 issues, all in packages Cognee pulls in (litellm, orjson, httpx, pyyaml, pillow, loguru, setuptools, gunicorn, onnxruntime). Snyk names a fixed version for only two, and neither can be taken yet: Cognee caps gunicorn below 24 (the fix is 27.0.0), and caps onnxruntime at 1.23.2 on macOS 13 (the fix is 1.24.1; every other platform already resolves 1.32.0). The rest have no fixed version. They stay open until Cognee moves.
 - **Snyk Agent Scan** screens the plug-ins in `scan_gate`. The parser was checked against real reports. On demo day the token was accepted, but the public Agent Scan's daily limit was used up, so the real run gave no verdict, and `scan_gate` did what it should: no plug-in connected.
 - In the code: no `shell=True`, `eval`, `pickle`, or SQL built from strings; the war room writes event text with `textContent` only, under a Content-Security-Policy that allows no outside requests; the server binds to `127.0.0.1` and confines every path; keys come only from the environment and are masked out of every event before it is stored.

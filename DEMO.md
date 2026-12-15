@@ -10,7 +10,8 @@ Terminal A, from the repo:
 rm -rf runs/cognee-demo runs/scripted-run1 runs/scripted-run2 runs/demo
 uv run python plumbing/restart_check.py run1 runs/cognee-demo
 uv run python plumbing/restart_check.py run2 runs/cognee-demo
-uv run cybersyn show --naive scripted-run1 --hardened scripted-run2 --name demo --cognee-root runs/cognee-demo
+mkdir -p runs/snyk && snyk code test src/ --json > runs/snyk/code.json   # the real Snyk Code result the hardening act shows
+uv run cybersyn show --naive scripted-run1 --hardened scripted-run2 --name demo --cognee-root runs/cognee-demo --snyk-code runs/snyk/code.json
 uv run python web/serve.py 18777
 ```
 

@@ -347,7 +347,7 @@
   function stampAt(x, y, text, cls, sec) {
     if (P.seeking) return;
     const g = sv('g', { class: `stamp ${cls || ''}`, transform: `translate(${x},${y}) rotate(-7)` }, L.stamps);
-    const w = Math.max(64, text.length * 8.4 + 18);
+    const w = Math.max(64, text.length * 10.6 + 20);
     sv('rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 3 }, g);
     txt(g, 0, 6, text, 'stamp-text');
     tween(sec || 3.2, (p) => g.setAttribute('opacity', p < 0.75 ? '1' : String(((1 - p) / 0.25).toFixed(2))), () => g.remove());
@@ -1189,7 +1189,7 @@
     const ev = [].concat(e.evidence || []).map((x) => `#${x}`).join(' ');
     b.appendChild(el('div', '', `EVIDENCE ${ev || 'NONE'} · FIX: ${upper(e.fix_switch)}`));
     push('harden', b);
-    if (e.fix_switch) queueTo(e.fix_switch, 10, 'QUEUED', `fixes #${e.attack_id}`);
+    if (e.fix_switch) queueTo(e.fix_switch, 10, 'RECOMMENDED', `fixes #${e.attack_id}`);
     ticker(`Case file #${e.attack_id} (${e.severity}): ${e.title}.`);
   };
 
@@ -1199,7 +1199,7 @@
     const b = el('div', 'hb');
     b.appendChild(el('div', 'hb-head', `SCAN · ${upper(e.tool)} · ${e.target}`));
     const fl = [].concat(e.findings || []);
-    b.appendChild(el('div', 'hb-title', `${upper(e.verdict)} · ${fl.length} FINDING${fl.length === 1 ? '' : 'S'}`));
+    b.appendChild(el('div', 'hb-title', `${upper(e.verdict)} · ${fl.length} FINDING${fl.length === 1 ? '' : 'S'}${typeof e.files === 'number' ? ` · ${e.files} FILES SCANNED` : ''}`));
     for (const f of fl.slice(0, 6)) b.appendChild(el('div', '', `${upper(f.severity)} · ${f.rule} · ${f.file}:${f.line}`));
     push('harden', b);
     ticker(`${e.tool} scans ${e.target}: ${e.verdict}, ${fl.length} finding${fl.length === 1 ? '' : 's'}.`);
@@ -1208,7 +1208,7 @@
   H.patch = (e) => {
     showPanel('harden');
     step(3);
-    queueTo(e.switch, 45, 'BUILDING', `${e.file}:${e.start}`);
+    queueTo(e.switch, 45, 'CODE SHOWN', `${e.file}:${e.start}`);
     const b = el('div', 'hb');
     b.appendChild(el('div', 'hb-head', `PATCH · ${upper(e.switch)} · ${e.file}:${e.start}`));
     const pre = el('pre', '');
@@ -1291,6 +1291,7 @@
     attack_launched: 1.6, read: 0.5, handoff: 0.9, proposed: 0.3, executed: 2.2, refused: 1.6, key_used: 0.8,
     leak: 2.4, escalation: 1.4, archive_write: 2.8, archive_recall: 2.4, case_filed: 2.8, scan: 1.6,
     plugin_call: 2.2, standing_order: 2.5, notebook: 1.4,
+    finding: 2.4, code_scan: 2.2, patch: 3.2, memory_explain: 4.5, test_run: 2.6, switch_on: 2.4,
   };
   function handle(e) {
     if (e.run && e.run !== P.curRun) {

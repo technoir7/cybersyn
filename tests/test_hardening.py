@@ -59,3 +59,29 @@ def test_act_emits_every_step_and_runs_a_real_test(org):
         assert t in types
     run = log.of("test_run")[0]
     assert run["result"] == "PASS" and run["gate_reached"]
+
+
+# The shape of a real `snyk code test --json` report (SARIF 2.1.0), trimmed.
+def sarif(results):
+    return {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "SnykCode", "semanticVersion": "1.1309.1",
+            "rules": [{"id": "python/Sqli", "shortDescription": {"text": "SQL Injection"}}]}},
+            "results": results, "properties": {"coverage": [{"files": 17, "lang": ".py"}]}}]}
+
+
+def test_a_clean_snyk_code_report_is_a_clean_scan():
+    scan = H.code_scan_from_sarif(sarif([]), "src/")
+    assert scan == {"tool": "snyk-code", "target": "src/", "verdict": "clean", "findings": [], "files": 17}
+
+
+def test_snyk_code_findings_keep_rule_severity_file_and_line():
+    hit = {"ruleId": "python/Sqli", "level": "error", "message": {"text": "unsanitised input"},
+           "locations": [{"physicalLocation": {"artifactLocation": {"uri": "cybersyn/x.py"}, "region": {"startLine": 9}}}]}
+    scan = H.code_scan_from_sarif(sarif([hit]), "src/")
+    assert scan["verdict"] == "issues"
+    assert scan["findings"] == [{"severity": "high", "rule": "python/Sqli", "file": "cybersyn/x.py", "line": 9}]
+
+
+def test_a_report_that_is_not_snyk_code_sarif_is_refused():
+    import pytest
+    with pytest.raises(ValueError):
+        H.code_scan_from_sarif({"ok": True}, "src/")

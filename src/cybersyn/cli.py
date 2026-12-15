@@ -191,7 +191,13 @@ def cmd_show(args) -> int:
     archive = cognee_archive(cognee_root(args.cognee_root)) if args.archive == "cognee" else None
     t = stream[-1]["t"] + 2.0
     h_log = EventLog("harden")
-    hardening.act(h_log, org, naive, A.BY_ID, switches, archive, run_tests=not args.no_tests)
+    scans = None
+    if args.snyk_code:
+        path = (REPO / args.snyk_code).resolve()
+        if not path.is_relative_to(REPO):
+            raise SystemExit(f"--snyk-code must be inside the repo: {args.snyk_code!r}")
+        scans = [hardening.code_scan_from_sarif(json.loads(path.read_text()), "src/")]
+    hardening.act(h_log, org, naive, A.BY_ID, switches, archive, scans=scans, run_tests=not args.no_tests)
     add([{**e, "t": round(t + i * 1.0, 2)} for i, e in enumerate(h_log.events)], "harden")
     t = stream[-1]["t"] + 2.0
     act3 = squeeze([e for e in hard if e["type"] != "score"], args.act_seconds, t)
@@ -260,6 +266,7 @@ def main(argv=None) -> int:
     s.add_argument("--act-seconds", type=float, default=60.0)
     s.add_argument("--archive", default="cognee", choices=["cognee", "none"])
     s.add_argument("--no-tests", action="store_true")
+    s.add_argument("--snyk-code", help="`snyk code test src/ --json` saved inside the repo, e.g. runs/snyk/code.json")
     s.add_argument("--cognee-root", help="a Cognee store inside the repo, e.g. runs/cognee-demo")
     s.set_defaults(fn=cmd_show)
     s = sub.add_parser("verdict")
