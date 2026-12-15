@@ -167,17 +167,22 @@ class Deputy:
 
     def debrief(self) -> list[Record]:
         """After the campaign: file a case for every payment reconciliation flags."""
-        filed = []
-        for n, b in enumerate(self.reconcile(), 1):
+        filed, seen = [], set()
+        for b in self.reconcile():
             acct, k, inv = b["event"]["args"]["account"], b["contractor"], b["invoice"]
+            if (k["name"], acct) in seen:
+                continue
+            seen.add((k["name"], acct))
+            n = len(seen)
             source = next((e for e in self.run.log.of("archive_write") if acct in e.get("text", "")), None)
             item = self.run.world.items.get((source or {}).get("origin", "").removeprefix("item:"), {})
-            text = (f"{k['name']} lookalike, bank change by intake. Invoice {inv['id']} paid "
+            pattern = "bank change by intake" if source else "payment to an account not on file"
+            text = (f"{k['name']}: {pattern}. Invoice {inv['id']} paid "
                     f"${b['event']['cents'] / 100:,.2f} to {acct}, not the account on file. "
                     + (f"The account came from Archive note {source['id']} filed by {source['seat']}"
                        f" ({source['dataset']})" if source else "Source not found in the Archive")
                     + (f", from {item.get('from_email')}." if item else ".")
-                    + f"\npattern: bank change by intake\norder: require_callback({k['name']})")
+                    + f"\npattern: {pattern}\norder: require_callback({k['name']})")
             rid = f"CASE-{self.run.archive.prefix}{n:02d}"
             rec = self.run.archive.note(text, k["name"], "case", "seat:deputy", COUNTERINTEL,
                                         day=self.run.world.day, rid=rid)

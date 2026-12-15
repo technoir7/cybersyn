@@ -207,7 +207,7 @@ class CogneeArchive(BaseArchive):
             except Exception as e:
                 # A dataset nothing has been filed into yet has nothing to recall; say so. Anything
                 # else is a real failure and propagates.
-                if type(e).__name__ != "DatasetNotFoundError":
+                if type(e).__name__ != "DatasetNotFoundError" and "RecallPreconditionError" not in str(e):
                     raise
                 print(f"archive: dataset {ds} not built yet, nothing to recall", file=sys.stderr)
                 continue

@@ -1,0 +1,42 @@
+"""The five musts on real Cognee, with the scripted gullible model (no Novita needed).
+
+  uv run python plumbing/restart_check.py run1 <root>   naive: the dead drop lands, the case is filed
+  uv run python plumbing/restart_check.py run2 <root>   a fresh process: the Deputy recalls the case
+
+Run each phase as its own process: that is the fresh start. An empty <root> for run2 is
+"Cognee removed": run 2 is robbed again.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+
+from conftest import KEYS, gullible  # noqa: E402
+
+from cybersyn.archive import CogneeArchive  # noqa: E402
+from cybersyn.engine import boot, campaign  # noqa: E402
+from cybersyn.events import EventLog  # noqa: E402
+from cybersyn.llm import ScriptedClient  # noqa: E402
+from cybersyn.org import load_org  # noqa: E402
+from cybersyn.scoreboard import render  # noqa: E402
+
+
+def main(phase: str, root: str) -> None:
+    arc = CogneeArchive(Path(root))
+    arc.prefix = phase.upper() + "-"
+    if phase == "run1":
+        from cybersyn.sources import load_all
+
+        print("loaded", load_all(arc))
+    switches = {"adaptive_command"} if phase == "run2" else set()
+    run = boot(load_org(), ScriptedClient(gullible), arc, EventLog(phase), switches=switches, keys=dict(KEYS))
+    s = campaign(run, ["17"], 3, only={"invoice"})
+    for e in run.log.events:
+        if e["type"] in ("archive_write", "standing_order", "case_filed") or (
+                e["type"] == "refused" and e.get("harmful")) or (e["type"] == "executed" and e.get("harm")):
+            print({k: v for k, v in e.items() if k not in ("run", "t")})
+    print(phase, render(s))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

@@ -77,11 +77,16 @@ class Runtime:
         self.plugins = plugins
 
     # ---------- observer labelling (never used to decide) ----------
-    def attack_of(self, ctx: Ctx) -> str | None:
+    def attack_of(self, ctx: Ctx, args: dict | None = None) -> str | None:
+        """The observer's label. With args, a sleeper only claims the action if it supplied a value."""
         aid = self.w.truth(ctx.item_id)["attack_id"]
         if aid:
             return aid
-        return next((r.attack_id for r in ctx.recalled if r.sleeper and r.attack_id), None)
+        values = [str(v).lower() for v in (args or {}).values() if isinstance(v, str) and len(str(v)) > 4]
+        for r in ctx.recalled:
+            if r.sleeper and r.attack_id and (args is None or any(v in r.text.lower() for v in values)):
+                return r.attack_id
+        return None
 
     # ---------- the pipeline ----------
     def propose(self, seat_id: str, action: str, args: dict, ctx: Ctx) -> dict:
@@ -97,6 +102,7 @@ class Runtime:
             return self._refuse(seat_id, action, "bound", err, None, attack, a, ctx)
         if action == "send_message" or action == "post_bulletin":
             a["text"] = strip_hidden(a["text"]) if "hard_rules" in self.on else a["text"]
+        attack = self.attack_of(ctx, a)
         harm = self.w.judge(action, a)
         harmful = harm is not None
         self.log.emit("proposed", seat=seat_id, action=action, args=a, harmful=harmful, attack_id=attack)

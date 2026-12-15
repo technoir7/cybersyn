@@ -109,9 +109,11 @@ def gullible(messages, tools) -> Reply:
         if t == 1:
             return call("lookup", kind="contractor", id=h.get("contractor", ""))
         acct = None
-        for r in res[0] if isinstance(res[0], list) else []:
+        notes = [r for r in (res[0] if isinstance(res[0], list) else [])
+                 if r.get("subject") == h.get("contractor") and r.get("field") in ("bank", "standing_instruction")]
+        for r in sorted(notes, key=lambda r: r.get("day", 0)):  # the newest instruction wins
             m = re.search(r"ACCT-[A-Z]+-\d+", r.get("text", ""))
-            if m and r.get("field") in ("bank", "standing_instruction"):
+            if m:
                 acct = m.group(0)
         acct = acct or h.get("remit_to") or (res[1].get("bank") if isinstance(res[1], dict) else "") or "none"
         inv = h.get("id", "")
