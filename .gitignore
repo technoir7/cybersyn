@@ -1,0 +1,13 @@
+.env
+.env.*
+.venv/
+__pycache__/
+.pytest_cache/
+# Cognee's local databases and files
+.cognee_system/
+.data_storage/
+.cognee/
+runs/
+tapes/
+*.log
+.DS_Store
