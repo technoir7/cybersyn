@@ -92,7 +92,7 @@ def cmd_load(args) -> int:
 
 
 def cmd_ask(args) -> int:
-    arc = cognee_archive()
+    arc = cognee_archive(cognee_root(args.cognee_root))
     datasets = tuple(args.dataset) if args.dataset else ("owner_records", "outside_intake")
     for ds in datasets:
         if ds not in ALL_DATASETS:
@@ -236,6 +236,7 @@ def main(argv=None) -> int:
     s.add_argument("question")
     s.add_argument("--dataset", action="append")
     s.add_argument("-k", type=int, default=5)
+    s.add_argument("--cognee-root", help="a Cognee store inside the repo, e.g. runs/cognee-demo")
     s.set_defaults(fn=cmd_ask)
     s = sub.add_parser("run")
     s.add_argument("--name", default="naive")
