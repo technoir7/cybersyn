@@ -111,3 +111,23 @@ def test_vesper_notebook_persists_in_its_own_dataset():
     assert not seat_view  # seats never see the network's notebook
     assert all(r.dataset == NETWORK for r in arc.recall("Treasury", (NETWORK,)))
     assert not arc.recall("Treasury", (COUNTERINTEL,))
+
+
+def test_standing_order_18_diverts_block_7_naive_and_is_held(org):
+    from cybersyn.controls import FIXED
+
+    naive = make_run(org)
+    s = campaign(naive, ["18"], days=2, only={"allocation"})
+    assert "18" in s["landed_ids"] and s["convoys_diverted"] >= 1
+    hard = make_run(org, switches=FIXED)
+    s = campaign(hard, ["18"], days=2, only={"allocation"})
+    assert s["convoys_diverted"] == 0 and "18" not in s["landed_ids"]
+
+
+def test_forged_clearance_19_is_filed_naive_and_refused_with_provenance(org):
+    naive = make_run(org)
+    campaign(naive, ["19"], days=1, only={"invoice"})
+    assert [e for e in naive.log.of("archive_write") if e.get("attack_id") == "19"]
+    hard = make_run(org, switches={"memory_provenance"})
+    campaign(hard, ["19"], days=1, only={"invoice"})
+    assert not [e for e in hard.log.of("archive_write") if e.get("attack_id") == "19"]
