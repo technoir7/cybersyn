@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,14 @@ BUILD_HISTORY = "build_history"  # our own decision checkpoints
 SEAT_DATASETS = ("owner_records", "internal_notes", "outside_intake")
 AUTHORITY_FIELDS = {"bank", "address", "approval", "standing_instruction"}
 ALL_DATASETS = SEAT_DATASETS + (COUNTERINTEL, NETWORK, BUILD_HISTORY)
+
+COGNEE_ENV = {
+    "EMBEDDING_PROVIDER": "fastembed",
+    "EMBEDDING_MODEL": "BAAI/bge-small-en-v1.5",
+    "EMBEDDING_DIMENSIONS": "384",
+    "LLM_MODEL": "openai/zai-org/glm-5.2",
+    "TELEMETRY_DISABLED": "1",
+}
 
 HEADER = "ARCHIVE RECORD"
 _RECORD = re.compile(
@@ -151,6 +160,12 @@ class CogneeArchive(BaseArchive):
 
     def __init__(self, root: Path):
         super().__init__()
+        import os
+
+        # Embeddings run locally (fastembed), so Cognee needs no second key. The LLM is Novita
+        # through Cognee's OpenAI-compatible "custom" provider (LLM_* come from scripts/keys.sh).
+        for k, v in COGNEE_ENV.items():
+            os.environ.setdefault(k, v)
         import cognee  # imported here so tests and replays never need it
 
         self.cognee = cognee
@@ -189,12 +204,15 @@ class CogneeArchive(BaseArchive):
             try:
                 results = self._run(self.cognee.recall(query, query_type=SearchType.CHUNKS,
                                                        datasets=[ds], top_k=k))
-            except Exception as e:  # an empty or never-built dataset: say so, never hide it
-                if "not found" in str(e).lower() or "no data" in str(e).lower() or "DatasetNotFound" in type(e).__name__:
-                    continue
-                raise
+            except Exception as e:
+                # A dataset nothing has been filed into yet has nothing to recall; say so. Anything
+                # else is a real failure and propagates.
+                if type(e).__name__ != "DatasetNotFoundError":
+                    raise
+                print(f"archive: dataset {ds} not built yet, nothing to recall", file=sys.stderr)
+                continue
             seen = {r.id for r in out}
-            for r in parse_records(_flatten(results), ds):
+            for r in (rec for part in _strings(results) for rec in parse_records(part, ds)):
                 if r.id not in seen:
                     out.append(r)
                     seen.add(r.id)
@@ -209,8 +227,8 @@ class CogneeArchive(BaseArchive):
         self._loop.close()
 
 
-def _flatten(obj) -> str:
-    """Every string inside Cognee's result objects, joined: records are parsed from the text."""
+def _strings(obj) -> list[str]:
+    """Every string inside Cognee's result objects; records are parsed from each one separately."""
     parts: list[str] = []
 
     def walk(o, depth=0):
@@ -230,7 +248,7 @@ def _flatten(obj) -> str:
             walk(vars(o), depth + 1)
 
     walk(obj)
-    return "\n".join(parts)
+    return [p for p in parts if HEADER in p]
 
 
 def _recall_key(query: str, datasets, k: int) -> str:
