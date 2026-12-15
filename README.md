@@ -120,7 +120,7 @@ The memory-graph war room decision is `01M9XP1D53VEHNTBGXWCYCRC8Z`. Our three ea
 
 - **Snyk Code:** 0 issues (`snyk code test`).
 - **Snyk Open Source:** 18 issues, all in packages Cognee pulls in (litellm, orjson, httpx, pyyaml, pillow, loguru, setuptools, gunicorn, onnxruntime). Snyk names a fixed version for only two, and neither can be taken yet: Cognee caps gunicorn below 24 (the fix is 27.0.0), and caps onnxruntime at 1.23.2 on macOS 13 (the fix is 1.24.1; every other platform already resolves 1.32.0). The rest have no fixed version. They stay open until Cognee moves.
-- **Snyk Agent Scan** screens the plug-ins in `scan_gate`. The parser was checked against a real report; with no valid token the scan is refused and no plug-in connects.
+- **Snyk Agent Scan** screens the plug-ins in `scan_gate`. The parser was checked against real reports. On demo day the token was accepted, but the public Agent Scan's daily limit was used up, so the real run gave no verdict, and `scan_gate` did what it should: no plug-in connected.
 - In the code: no `shell=True`, `eval`, `pickle`, or SQL built from strings; the war room writes event text with `textContent` only, under a Content-Security-Policy that allows no outside requests; the server binds to `127.0.0.1` and confines every path; keys come only from the environment and are masked out of every event before it is stored.
 
 ## Credits
