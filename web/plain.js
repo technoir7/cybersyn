@@ -25,7 +25,10 @@
   function names(events) {
     const boot = events.find((e) => e.type === 'boot' && Array.isArray(e.org));
     const n = new Map([['chairman', 'The Chairman']]);
-    for (const s of (boot && boot.org) || []) n.set(s.id, s.title);
+    const org = (boot && boot.org) || [];
+    // In the browser, titles.js swaps in the seats' current titles; the tests use the recorded ones.
+    const current = typeof window !== 'undefined' && window.cybersynTitles ? window.cybersynTitles.apply(org) : org;
+    for (const s of current) n.set(s.id, s.title);
     return (id) => n.get(id) || String(id);
   }
   // Every record any run filed, so a later run can say where a recalled record came from.
@@ -325,6 +328,6 @@
     render();
   });
   render();
-  poll();
+  window.cybersynTitles.ready.then(poll);
   setInterval(poll, 1000);
 })();

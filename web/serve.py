@@ -8,6 +8,7 @@ Routes (GET only):
   /plain.html (+ .css, .js)                    PLAIN: the run as sentences, for judges
   /warroom.css, /warroom.js                    playback shared by MAP; /views.* the view switcher
   /events?since=N&run=NAME                     events with seq > N, in seq order
+  /org                                         each seat's current title, from org/planning-room.toml
   /live/status                                 the live run's state: idle, running, done, failed, stalled
   POST /live/start                             start one live run (scripts/live_run.sh, a fixed command)
   /report?run=NAME                             the run's report.json, else 404
@@ -26,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -39,6 +41,7 @@ DEFAULT_PORT = 8777
 RUN_NAME = re.compile(r"[a-z0-9_-]{1,40}")
 LIVE_SCRIPT = (WEB_ROOT.parent / "scripts" / "live_run.sh").resolve()
 LIVE_COMMAND = ["/bin/bash", str(LIVE_SCRIPT)]   # fixed: nothing from a request is ever added
+ORG_FILE = (WEB_ROOT.parent / "org" / "planning-room.toml").resolve()
 STALL_SECONDS = 120   # a live run that writes no event for this long is stopped and reported
 STATIC_FILES = {
     "/": ("iso.html", "text/html; charset=utf-8"),
@@ -58,6 +61,7 @@ STATIC_FILES = {
     "/live.js": ("live.js", "text/javascript; charset=utf-8"),
     "/desk.css": ("desk.css", "text/css; charset=utf-8"),
     "/desk.js": ("desk.js", "text/javascript; charset=utf-8"),
+    "/titles.js": ("titles.js", "text/javascript; charset=utf-8"),
     "/fit.css": ("fit.css", "text/css; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
 }
@@ -152,6 +156,10 @@ def handle(target: str, web_root: Path = WEB_ROOT, runs_root: Path = RUNS_ROOT,
             folder = run_dir(parse_run(query.get("run", [])), runs_root, fixture_dir)
             events = read_events(folder / "events.jsonl", since)
             return 200, "application/json", json.dumps(events).encode("utf-8")
+        if parts.path == "/org":
+            # Titles are read now, not from the recording, so a rename shows on recorded runs too.
+            seats = tomllib.loads(ORG_FILE.read_text(encoding="utf-8"))["seat"]
+            return 200, "application/json", json.dumps({s["id"]: s["title"] for s in seats}).encode("utf-8")
         if parts.path == "/report":
             folder = run_dir(parse_run(query.get("run", [])), runs_root, fixture_dir)
             report = folder / "report.json"

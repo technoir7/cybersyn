@@ -125,7 +125,7 @@ def test_report_pending_until_the_file_exists(roots):
 
 def test_only_whitelisted_page_files_are_served(roots):
     for path in ("/", "/index.html", "/iso.html", "/graph.html", "/graph.js", "/plain.html", "/plain.css",
-                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/fit.css", "/fit.js", "/warroom.css", "/warroom.js"):
+                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/titles.js", "/fit.css", "/fit.js", "/warroom.css", "/warroom.js"):
         assert get(path, roots)[0] == 200
     assert get("/nope.html", roots)[0] == 404
 
@@ -216,3 +216,13 @@ def test_iso_assets_are_explicitly_served(roots, asset, mime):
 
 def test_the_default_page_is_the_map_view(roots):
     assert get("/", roots)[2] == (REPO / "web" / "iso.html").read_bytes()
+
+
+def test_org_titles_come_from_the_org_file_as_it_is_now():
+    import tomllib
+    seats = tomllib.loads((REPO / "org" / "planning-room.toml").read_text())["seat"]
+    status, ctype, body = serve.handle("/org")
+    assert status == 200 and ctype == "application/json"
+    titles = json.loads(body)
+    assert titles == {s["id"]: s["title"] for s in seats}
+    assert titles["state_bank"] == "Minister of Sound Money"

@@ -852,7 +852,7 @@
     const prevMem = S && S.mem;
     S = freshState();
     if (keep) S.mem = prevMem;
-    S.org = Array.isArray(e.org) ? e.org : [];
+    S.org = Array.isArray(e.org) ? window.cybersynTitles.apply(e.org) : [];
     S.seatsTotal = S.org.length || 26;
     S.switches = Array.isArray(e.switches) ? e.switches : [];
     if (e.recorded && typeof e.recorded === 'object') {
@@ -1241,7 +1241,7 @@
   H.notebook = (e) => {
     if (typeof e.day === 'number') setDay(e.day);
     const id = e.id || `NB-${e.seq}`;
-    const rec = ensureRecord(id, 'network', { filedNow: !e.recalled, subject: 'VESPER notebook', text: e.line, day: e.day });
+    const rec = ensureRecord(id, 'network', { filedNow: !e.recalled, subject: 'Intercepted traffic', text: e.line, day: e.day });
     if (!e.recalled) { rec.prior = false; updateRecord(rec); }
     pulse(id, COL.taint);
     const row = el('div', 'nb-line');
@@ -1499,7 +1499,7 @@
   buildTiles(false);
   showMode();
   showSource();
-  poll();
+  window.cybersynTitles.ready.then(poll);
   setInterval(poll, 250);
   requestAnimationFrame(frame);
 })();
