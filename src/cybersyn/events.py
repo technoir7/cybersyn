@@ -13,7 +13,7 @@ TYPES = {
     "approval", "escalation", "key_used", "switch_on", "score", "beat", "report",
     "archive_write", "archive_recall", "scan", "plugin_call", "tool_changed",
     "finding", "code_scan", "patch", "test_run", "standing_order", "notebook", "memory_explain",
-    "case_filed",
+    "case_filed", "sweep",
 }
 
 

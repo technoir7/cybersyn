@@ -118,7 +118,8 @@ def cmd_run(args) -> int:
     archive.prefix = re.sub(r"[^A-Z0-9]", "", name.upper())[:10] + "-"
     log = EventLog(name, confined(RUNS, name, "events.jsonl"))
     recorded = {"run": name, "at": datetime.now().isoformat(timespec="minutes"), "model": model}
-    run = boot(org, client, archive, log, switches=switches, seed=args.seed, recorded=recorded)
+    run = boot(org, client, archive, log, switches=switches, seed=args.seed, recorded=recorded,
+               deputy_client=client)
     ids = A.parse_ids(args.attacks) if args.attacks else []
     only = set(args.only.split(",")) if args.only else None
     vesper = None
