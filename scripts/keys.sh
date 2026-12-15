@@ -7,3 +7,7 @@ export LLM_PROVIDER="custom"
 export LLM_ENDPOINT="https://api.novita.ai/openai"
 export LLM_API_KEY="$_novita"
 unset _novita
+# Snyk Agent Scan (scan_gate) needs a Snyk API token to reach its analysis server.
+_snyk="$(security find-generic-password -s snyk-token -w 2>/dev/null)" || { echo "keys.sh: no 'snyk-token' item in the Keychain" >&2; return 1; }
+export SNYK_TOKEN="$_snyk"
+unset _snyk
