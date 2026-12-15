@@ -110,7 +110,25 @@
     <div id="ticker"><b>[WIRE]</b><span id="tickertext">THE ROOM IS QUIET.</span></div>
 
     <footer id="foot">
-      <span class="keys">← → ACT · SPACE PAUSE · 1–4 SPEED · R REPORT · L LIVE · P REPLAY · H HARDENING · F FINALE · 0 RESET · N NOTEBOOK · A MEMORY · C COUNTER-INTEL</span>
+      <nav id="controls" aria-label="playback controls">
+        <button data-key="ArrowLeft" title="previous act">◀ ACT <kbd>←</kbd></button>
+        <button data-key=" " class="wide">❚❚ PAUSE <kbd>SPACE</kbd></button>
+        <button data-key="ArrowRight" title="next act">ACT ▶ <kbd>→</kbd></button>
+        <span class="grp">SPEED</span>
+        <button data-key="1">1×</button><button data-key="2">2×</button><button data-key="3">3×</button><button data-key="4">4×</button>
+        <span class="sep"></span>
+        <button data-key="h">HARDENING <kbd>H</kbd></button>
+        <button data-key="f">FINALE <kbd>F</kbd></button>
+        <button data-key="r">REPORT <kbd>R</kbd></button>
+        <span class="sep"></span>
+        <button data-key="a">ARCHIVE <kbd>A</kbd></button>
+        <button data-key="n">NOTEBOOK <kbd>N</kbd></button>
+        <button data-key="c">C-INTEL <kbd>C</kbd></button>
+        <span class="sep"></span>
+        <button data-key="p">REPLAY <kbd>P</kbd></button>
+        <button data-key="0">RESET <kbd>0</kbd></button>
+        <button data-key="s">SOUND <kbd>S</kbd></button>
+      </nav>
       <span id="source" class="source"></span>
       <span id="mode" class="mode"></span>
     </footer>
@@ -165,5 +183,6 @@
   <div id="note" class="note" hidden></div>
 </main>
 <script src="/warroom.js"></script>
+<script src="/buttons.js"></script>
 </body>
 </html>

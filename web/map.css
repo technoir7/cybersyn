@@ -158,3 +158,17 @@
 .sel-text { color: var(--dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ds.ds-owner_records { color: var(--own); } .ds.ds-internal_notes { color: var(--int); } .ds.ds-outside_intake { color: var(--out); }
 .ds.ds-counterintel { color: var(--steel); } .ds.ds-build_history { color: var(--moss); } .ds.ds-network { color: #b0553a; }
+
+/* ---------- playback controls: each button presses its key ---------- */
+#foot { align-items: center; font-size: 0.82em; }
+#controls { display: flex; align-items: center; gap: 0.3em; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+#controls button { font: inherit; letter-spacing: 0.08em; color: var(--paper); background: #1d1b17; border: 1px solid #4a4339;
+  padding: 0.25em 0.55em; cursor: pointer; white-space: nowrap; }
+#controls button:hover { border-color: var(--sodium); color: var(--sodium); }
+#controls button.on { border-color: var(--sodium); color: #12100d; background: var(--sodium); }
+#controls button.wide { min-width: 8.6em; }
+#controls kbd { font: inherit; font-size: 0.82em; color: var(--faint); margin-left: 0.3em; }
+#controls button.on kbd { color: #3a2a10; }
+#controls .grp { color: var(--faint); margin-left: 0.5em; }
+#controls .sep { width: 0.7em; }
+#foot .source { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
