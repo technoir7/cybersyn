@@ -31,6 +31,8 @@
   const RUN_RE = /^[a-z0-9_-]{1,40}$/;
   const RUN = RUN_RE.test(params.get('run') || '') ? params.get('run') : 'demo';
   const START_ACT = params.get('act');
+  // ?trace=1 logs when each event plays, so a recording can be cut on the story's beats.
+  const TRACE = params.get('trace') === '1';
   const ACTS = ['naive', 'harden', 'hardened', 'finale'];
   const ACT_TAGS = {
     naive: ['[01 / NAIVE]', 'red'], harden: ['[02 / HARDENING]', 'steel'],
@@ -1339,6 +1341,7 @@
     const fn = Object.prototype.hasOwnProperty.call(H, e.type) ? H[e.type] : null;
     if (fn && view && typeof e.day === 'number') setDay(e.day);
     if (fn) fn(e);   // unknown types are ignored
+    if (TRACE) (window.__cues = window.__cues || []).push([Date.now(), e.seq, e.run, e.type]);
     if (fn) view?.update(e);
     // A scripted run's events share a timestamp; on a map each needs time to be seen moving.
     if (PACE[e.type]) addHold(PACE[e.type]);

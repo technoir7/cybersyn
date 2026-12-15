@@ -12,16 +12,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #coup p { font-size: 6vh; letter-spacing: 0.3em; color: #d8cfb8; }
 
 #frames { position: fixed; inset: 0; z-index: 1; }
-.frame { position: absolute; inset: -4%; background-size: cover; background-position: center; opacity: 0;
+/* the whole photo, never cropped: portrait photos get black at the sides, like archive film */
+.frame { position: absolute; inset: 2vh 0 40vh; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0;
   filter: grayscale(1) contrast(1.15) brightness(0.62) sepia(0.12); transition: opacity 1.4s ease; }
 .frame.on { opacity: 1; animation: pan var(--dur, 7s) linear forwards; }
-@keyframes pan { from { transform: scale(1.04) translate(-1.2%, 0.8%); } to { transform: scale(1.12) translate(1.2%, -0.8%); } }
+@keyframes pan { from { transform: scale(1); } to { transform: scale(1.05); } }
 #frames::after { content: ""; position: absolute; inset: 0;
   background: radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0, 0, 0, 0.85) 100%),
     linear-gradient(transparent 28%, rgba(0, 0, 0, 0.88) 58%, #000 82%); }
 
 /* the crawl: lower part of the screen, tilted back, rising for the whole film */
-#crawl-wrap { position: fixed; left: 0; right: 0; bottom: 0; height: 62vh; z-index: 3; perspective: 60vh; overflow: hidden;
+#crawl-wrap { position: fixed; left: 0; right: 0; bottom: 2vh; height: 40vh; z-index: 3; perspective: 60vh; overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent 0%, #000 30%, #000 100%); mask-image: linear-gradient(transparent 0%, #000 30%, #000 100%); }
 #crawl { position: absolute; left: 50%; width: min(70vw, 124vh); transform-origin: 50% 100%;
   transform: translateX(-50%) rotateX(22deg) translateY(var(--y, 0%)); top: 100%;

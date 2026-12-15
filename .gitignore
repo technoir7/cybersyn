@@ -14,3 +14,6 @@ tapes/
 .playwright-mcp/
 # voiceover clips made with the local voice model; not committed
 media/voice/
+# demo video: raw screen recordings and the finished cut; rebuilt, not committed
+media/rec/
+media/out/
