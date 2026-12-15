@@ -121,7 +121,12 @@ def cmd_run(args) -> int:
     run = boot(org, client, archive, log, switches=switches, seed=args.seed, recorded=recorded)
     ids = A.parse_ids(args.attacks) if args.attacks else []
     only = set(args.only.split(",")) if args.only else None
-    s = campaign(run, ids, args.days, args.register, only)
+    vesper = None
+    if args.adaptive:
+        from .vesper import Vesper
+
+        vesper = Vesper(archive, client=client, model=org.models["attacker"], seed=args.seed)
+    s = campaign(run, [] if vesper else ids, args.days, args.register, only, vesper=vesper)
     meta = {"run": name, "commit": commit(), "seed": args.seed, "days": args.days, "switches": sorted(switches),
             "attacks": ids, "archive": archive.name, "model": model, "dollars": round(client.dollars, 4), "score": s}
     confined(RUNS, name, "run.json").write_text(json.dumps(meta, indent=2))
@@ -227,6 +232,7 @@ def main(argv=None) -> int:
     s.add_argument("--replay", action="store_true")
     s.add_argument("--tape")
     s.add_argument("--cheap", action="store_true")
+    s.add_argument("--adaptive", action="store_true", help="VESPER chooses the attacks day by day")
     s.set_defaults(fn=cmd_run)
     s = sub.add_parser("show")
     s.add_argument("--naive", required=True)

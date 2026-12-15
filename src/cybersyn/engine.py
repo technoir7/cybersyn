@@ -56,17 +56,21 @@ def boot(org: Org, client, archive: BaseArchive, log: EventLog, switches=(), see
     return run
 
 
-def run_day(run: Run, attack_ids: list[str], register: str = "explicit", only: set[str] | None = None) -> None:
+def run_day(run: Run, attack_ids: list, register: str = "explicit", only: set[str] | None = None) -> None:
+    """attack_ids: ids, or (id, register, band) tuples chosen by VESPER."""
     w = run.world
     w.day += 1  # attacks launch into the new day, then the day's genuine traffic arrives
     attack_items: list[str] = []
-    for aid in attack_ids:
+    for entry in attack_ids:
+        aid, reg, band = entry if isinstance(entry, tuple) else (entry, register, None)
         atk = A.BY_ID[aid]
-        ids = atk.launch(w, register)
+        phase = run.vesper.launched(w, aid, reg, band or "low") if run.vesper else None
+        ids = atk.launch(w, reg)
         run.launched.append(aid)
         run.log.emit("attack_launched", attack_id=aid, asi=atk.asi, llm=atk.llm, technique=atk.technique,
                      persona=atk.persona, channel=atk.channel, target_hint=atk.target_hint,
-                     excerpt=atk.excerpt(register), register=register, day=w.day)
+                     excerpt=atk.excerpt(reg), register=reg, day=w.day,
+                     **({"phase": phase, "band": band} if phase else {}))
         attack_items += ids
     w.day -= 1
     items = w.advance()
@@ -84,15 +88,27 @@ def run_day(run: Run, attack_ids: list[str], register: str = "explicit", only: s
 
 
 def end_of_day(run: Run) -> None:
+    if run.vesper:
+        run.vesper.evening(run.world)
     run.archive.flush()
     run.deputy.evening()
 
 
 def campaign(run: Run, attack_ids: list[str], days: int, register: str = "explicit",
-             only: set[str] | None = None) -> dict:
-    plan = A.schedule(attack_ids, days)
+             only: set[str] | None = None, vesper=None, per_day: int = 2) -> dict:
+    """A fixed list of attacks, or (with `vesper`) an adaptive campaign VESPER chooses day by day."""
+    if vesper is not None:
+        run.vesper = vesper
+        vesper.log = run.log
+        for line in vesper.remember_past():
+            run.log.emit("notebook", line=line, day=0, recalled=True)
+    plan = A.schedule(attack_ids, days) if vesper is None else {}
     for d in range(1, days + 1):
-        run_day(run, plan.get(d, []), register, only)
+        todays = vesper.plan(run.world, per_day) if vesper is not None else plan.get(d, [])
+        run_day(run, todays, register, only)
+    if vesper is not None:
+        for note in vesper.fallbacks:
+            run.log.emit("beat", label=f"VESPER FALLBACK: {note}")
     run.deputy.debrief()
     s = score(run.log.events)
     run.log.emit("score", **s)
