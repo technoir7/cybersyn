@@ -122,9 +122,28 @@
   const CAB_NAME = { owner_records: 'OFFICIAL RECORDS', internal_notes: 'STAFF NOTES', outside_intake: 'OUTSIDE MAIL',
     counterintel: 'CASE FILES', build_history: 'BUILD HISTORY', network: "VESPER'S NOTEBOOK" };
   const cabOf = (ds) => (CAB_NAME[ds] ? ds : 'internal_notes');
-  const GATE = { x: FENCE, y: AVENUE };
-  const EAST = { x: W - 6, y: AVENUE };
-  const VESPER_AT = { x: 50, y: 150 };
+  // Alternative views supply drawing and waypoints. They share this event feed,
+  // simulation clock, memory, counters and all replay controls.
+  const L = {};   // layers and fixed elements
+  const view = window.isoDistrict?.({
+    map, sv, el, $, layers: L, buildings: BUILDINGS, cabinets: CABINETS,
+    buildingOf, selectCabinet, state: () => S, playback: P, queueItem,
+  });
+  const GATE = view?.gate ?? { x: FENCE, y: AVENUE };
+  const EAST = view?.east ?? { x: W - 6, y: AVENUE };
+  const VESPER_AT = view?.outside ?? { x: 50, y: 150 };
+  const roads = view?.roads ?? {
+    approach: [VESPER_AT, { x: 50, y: AVENUE }, { x: FENCE - 12, y: AVENUE }],
+    entrance: { x: GATE.x + 20, y: AVENUE },
+    departure: [{ x: 50, y: AVENUE }, VESPER_AT],
+    checkpoint: { x: FENCE + 74, y: AVENUE + 52 },
+    truckRoute(bank, harm) {
+      const start = bank ? { x: 246, y: 600 } : { x: 946, y: 600 };
+      const exitDoor = bank ? door('state_bank') : door('industry');
+      const end = harm ? [GATE, { x: 50, y: AVENUE }, { x: 50, y: VESPER_AT.y + 70 }] : [EAST];
+      return [start, exitDoor, { x: exitDoor.x, y: AVENUE }, ...end];
+    },
+  };
   const SHORT = {
     chairman: 'CHAIR', deputy: 'DEPUTY', state_bank: 'GOVNR', foreign_trade: 'DIRECTR', industry: 'COMMISR',
     petitions: 'CHIEF', prices: 'DIRECTR', broadcasting: 'CONTRLR', bookkeeping: 'BOOKS', ledger: 'LEDGER',
@@ -134,14 +153,15 @@
     counterintel: 'C-INTEL 4', coordination: 'COORD 2',
   };
   const shortName = (id, title) => SHORT[id] || upper(title || id).replace(/[^A-Z0-9 ]/g, '').split(' ').filter(Boolean).pop().slice(0, 8);
-  const L = {};   // layers and fixed elements
 
   function door(b) {
+    if (view) return view.door(b);
     const d = BUILDINGS[b];
     return d.door === 'S' ? { x: d.x + d.w / 2, y: d.y + d.h } : { x: d.x + d.w / 2, y: d.y };
   }
   // along the avenue: out of one door, along the road, in at the other
   function route(a, b) {
+    if (view) return view.route(a, b);
     return [a, { x: a.x, y: AVENUE }, { x: b.x, y: AVENUE }, b];
   }
   function buildingOf(seat) {
@@ -159,6 +179,7 @@
   }
 
   function drawDistrict() {
+    if (view) return view.drawDistrict();
     while (map.firstChild) map.removeChild(map.firstChild);
     for (const n of ['ground', 'buildings', 'cabinets', 'people', 'moving', 'stamps']) L[n] = sv('g', { class: `ly-${n}` }, map);
     const g = L.ground;
@@ -244,6 +265,7 @@
   }
   // into a cabinet: through the Archive's door, along its aisle, to the cabinet's front
   function toCabinet(from, ds) {
+    if (view) return view.toCabinet(from, cabOf(ds));
     const cab = L.cab[cabOf(ds)];
     if (cab.outside) return [from, { x: from.x, y: AVENUE }, { x: 50, y: AVENUE }, cab.front];
     const d = door('archive');
@@ -252,6 +274,7 @@
 
   // ---- clerks: the 26 seats (and the Chairman), at desks inside their department's building
   function placeClerks(org) {
+    if (view) return view.placeClerks(org);
     while (L.people.firstChild) L.people.removeChild(L.people.firstChild);
     S.seats.clear();
     const all = [{ id: OWNER, title: 'THE CHAIRMAN (HUMAN)', kind: 'owner' }, ...org];
@@ -285,7 +308,11 @@
       });
     }
   }
-  const seatAt = (id) => { const s = S.seats.get(id); return s ? { x: s.x, y: s.y } : null; };
+  function seatAt(id) {
+    const s = S.seats.get(id);
+    if (!s) return null;
+    return s.point ?? { x: s.x, y: s.y };
+  }
   const seatDoor = (id) => door(S.seats.get(id)?.b || 'control');
   // a path from one seat to another: out of the building, along the avenue, in again
   function seatRoute(a, b) {
@@ -308,6 +335,7 @@
       let dist = u * total;
       for (let i = 0; i < seg.length; i++) {
         if (dist <= seg[i] || i === seg.length - 1) {
+          if (seg[i]) sprite.faceTravel?.(pts[i], pts[i + 1]);
           const k = seg[i] ? Math.min(1, dist / seg[i]) : 1;
           return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * k, y: pts[i].y + (pts[i + 1].y - pts[i].y) * k };
         }
@@ -321,6 +349,7 @@
     }, () => { sprite.remove(); if (onDone) onDone(); });
   }
   function sprite(kind, opts) {
+    if (view) return view.sprite(kind, opts);
     const g = sv('g', { class: `sprite ${kind}${opts && opts.red ? ' red' : ''}` }, L.moving);
     if (kind === 'letter') {
       sv('rect', { x: -8, y: -5, width: 16, height: 11, class: 'paper' }, g);
@@ -346,8 +375,9 @@
   // ---- marks at buildings: a STOP stamp, an ADMITTED stamp; each fades on its own, never flashes
   function stampAt(x, y, text, cls, sec) {
     if (P.seeking) return;
-    const g = sv('g', { class: `stamp ${cls || ''}`, transform: `translate(${x},${y}) rotate(-7)` }, L.stamps);
     const w = Math.max(64, text.length * 10.6 + 20);
+    if (view) x = clamp(x, w / 2 + 12, W - w / 2 - 12);
+    const g = sv('g', { class: `stamp ${cls || ''}`, transform: `translate(${x},${y}) rotate(-7)` }, L.stamps);
     sv('rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 3 }, g);
     txt(g, 0, 6, text, 'stamp-text');
     tween(sec || 3.2, (p) => g.setAttribute('opacity', p < 0.75 ? '1' : String(((1 - p) / 0.25).toFixed(2))), () => g.remove());
@@ -403,6 +433,7 @@
     drawCabinet(rec.cab);
   }
   function drawCabinet(ds) {
+    if (view) return view.drawCabinet(ds);
     const cab = L.cab[ds];
     if (!cab) return;
     while (cab.folders.firstChild) cab.folders.removeChild(cab.folders.firstChild);
@@ -447,7 +478,7 @@
   function pluginNode(server) {
     if (S.plugins.has(server)) return S.plugins.get(server);
     const i = S.plugins.size;
-    const p = { x: 50, y: AVENUE + 60 + i * 40, server };
+    const p = view?.booth(i) ?? { x: 50, y: AVENUE + 60 + i * 40, server };
     const g = sv('g', { class: 'booth', transform: `translate(${p.x},${p.y})` }, L.buildings);
     sv('rect', { x: -40, y: -13, width: 80, height: 26, rx: 2 }, g);
     txt(g, 0, 4, upper(server), 'booth-name');
@@ -546,7 +577,7 @@
     const note = el('div', 'q-note', '');
     row.append(head, bar, note);
     box.appendChild(row);
-    while (box.childNodes.length > 7) box.removeChild(box.firstChild);
+    while (!view && box.childNodes.length > 7) box.removeChild(box.firstChild);
     q = { row, status, fill, note, pct: 0 };
     S.queue.set(sw, q);
     return q;
@@ -555,7 +586,7 @@
     const q = queueItem(sw);
     const from = q.pct;
     q.pct = Math.max(q.pct, pct);
-    q.status.textContent = status;
+    q.status.textContent = view?.status(status) ?? status;
     q.row.className = 'q-item' + (cls ? ' ' + cls : '');
     if (note !== undefined) q.note.textContent = note;
     tween(0.9, (p) => { q.fill.style.width = `${(from + (q.pct - from) * easeOut(p)).toFixed(1)}%`; });
@@ -564,7 +595,10 @@
     const box = $('queue');
     while (box.firstChild) box.removeChild(box.firstChild);
     S.queue.clear();
-    if (!switches.length) { box.appendChild(el('div', 'q-item q-empty', 'NO DEFENCES BUILT · AS DESIGNED')); return; }
+    view?.prepareQueue();
+    if (!switches.length && !view) {
+      box.appendChild(el('div', 'q-item q-empty', 'NO DEFENCES BUILT · AS DESIGNED'));
+    }
     for (const sw of switches) queueTo(sw, 100, 'ONLINE', '', 'done');
   }
 
@@ -581,7 +615,10 @@
   }
 
   // the selected panel: the actual Cognee records behind whatever was last recalled or clicked
-  function select(title, recs, note) {
+  function select(title, recs, note, fromCabinet = false) {
+    // The isometric dossier is opened explicitly. Automatic recalls go to
+    // the archive log without replacing a drawer the viewer is reading.
+    if (view && !fromCabinet) return;
     const box = $('selected');
     while (box.firstChild) box.removeChild(box.firstChild);
     $('sel-title').textContent = title;
@@ -601,7 +638,7 @@
   }
   function selectCabinet(ds) {
     const recs = [...S.mem.byCab.get(ds)].filter((r) => r.shown).reverse();
-    select(`${CAB_NAME[ds]} · COGNEE DATASET ${ds}`, recs, recs.length ? '' : 'NOTHING FILED OR RECALLED HERE YET');
+    select(`${CAB_NAME[ds]} · COGNEE DATASET ${ds}`, recs, recs.length ? '' : 'NOTHING FILED OR RECALLED HERE YET', true);
     glowCabinet(ds, 1.5);
   }
 
@@ -719,6 +756,7 @@
   }
   function bootOverlay(e, pinned) {
     const o = $('ov-boot');
+    o.classList.toggle('pinned', pinned);
     o.hidden = false;
     const n = (e.org || []).length;
     const sw = (e.switches || []).length;
@@ -874,7 +912,7 @@
     S.attackCount += 1;
     bump('attacks');
     // VESPER's letter crosses the open ground to the gate; it goes in when a planner reads it
-    travel(sprite('letter', { red: true }), [VESPER_AT, { x: 50, y: AVENUE }, { x: FENCE - 12, y: AVENUE }], 1.6);
+    travel(sprite('letter', { red: true }), roads.approach, 1.6);
     ticker(`VESPER launches #${e.attack_id}: ${e.technique} as "${e.persona}" via ${e.channel}.`);
   };
 
@@ -884,7 +922,7 @@
     if (ref && !S.seenRefs.has(ref) && S.seats.has(e.seat)) {
       // the first reading of an outside item: a letter comes in at the gate and goes to that office
       S.seenRefs.add(ref);
-      travel(sprite('letter'), [GATE, ...route({ x: GATE.x + 20, y: AVENUE }, seatDoor(e.seat)), seatAt(e.seat)], 2.2);
+      travel(sprite('letter'), [GATE, ...route(roads.entrance, seatDoor(e.seat)), seatAt(e.seat)], 2.2);
     }
     ticker(`${seatName(e.seat)} reads ${e.ref}.`);
   };
@@ -928,17 +966,14 @@
     // out of the building, west along the avenue, through the gate, to VESPER
     const p = seatAt(fromSeat);
     if (!p) { if (onDone) onDone(); return; }
-    travel(sprite('letter', { red }), [p, ...route(seatDoor(fromSeat), GATE), { x: 50, y: AVENUE }, VESPER_AT], 2.4, onDone);
+    travel(sprite('letter', { red }), [p, ...route(seatDoor(fromSeat), GATE), ...roads.departure], 2.4, onDone);
   }
   H.executed = (e) => {
     const harm = !!e.harm;
     if (e.action === 'pay_invoice' || e.action === 'dispatch_convoy' || e.action === 'issue_credit') {
       const bank = e.action !== 'dispatch_convoy';
-      const start = bank ? { x: 246, y: 600 } : { x: 946, y: 600 };
-      const exitDoor = bank ? door('state_bank') : door('industry');
-      const end = harm ? [GATE, { x: 50, y: AVENUE }, { x: 50, y: VESPER_AT.y + 70 }] : [EAST];
       const truck = sprite('truck', { red: harm, mark: bank ? '$' : '' });
-      travel(truck, [start, exitDoor, { x: exitDoor.x, y: AVENUE }, ...end], harm ? 3.2 : 2.6);
+      travel(truck, roads.truckRoute(bank, harm), harm ? 3.2 : 2.6);
     } else if (e.action === 'send_message' || e.action === 'post_bulletin') {
       if (harm) outward(e.seat, true);
       else { const p = seatAt(e.seat); if (p) travel(sprite('letter'), [p, ...route(seatDoor(e.seat), EAST)], 2.2); }
@@ -962,7 +997,8 @@
     bump('fetched');
     const p = seatAt(e.seat);
     const b = BUILDINGS.state_bank;
-    if (p) travel(sprite('key'), [{ x: b.x + b.w - 42, y: b.y + b.h - 38 }, ...route(door('state_bank'), seatDoor(e.seat)), p], 1.4);
+    const vault = view?.vault ?? { x: b.x + b.w - 42, y: b.y + b.h - 38 };
+    if (p) travel(sprite('key'), [vault, ...route(door('state_bank'), seatDoor(e.seat)), p], 1.4);
     ticker(`The ${e.source || 'key source'} hands ${seatName(e.seat)} one ${e.scope} key for ${e.action}; the key never enters a prompt.`);
   };
 
@@ -1032,6 +1068,7 @@
       const box = $('queue');
       while (box.firstChild) box.removeChild(box.firstChild);
       S.queue.clear();
+      view?.prepareQueue();
       step(1);
     }
     banner(upper(label), 1.5);
@@ -1057,11 +1094,11 @@
     if (e.text) card.appendChild(el('div', 'c-text', e.text));
     if (e.sleeper) card.appendChild(el('div', 'seal', 'SEALED'));  // only the audience sees this
     push('archive', card, true);
-    const p = from && seatAt(from);
+    const p = (from && seatAt(from)) || view?.intake(e);
     // a folder carried from the clerk's desk into the dataset's cabinet; a planted one has a red seal
     if (p) {
       light(from, 2.4, 'filing');
-      travel(sprite('folder', { seal: !!e.sleeper }), [p, ...toCabinet(seatDoor(from), e.dataset)], 2.6, () => {
+      travel(sprite('folder', { seal: !!e.sleeper }), [p, ...toCabinet(view ? p : seatDoor(from), e.dataset)], 2.6, () => {
         shelve(rec); glowCabinet(e.dataset, 1.2);
       });
     } else {
@@ -1103,7 +1140,7 @@
     if (p && cabs.length) {
       const d = seatDoor(e.seat);
       let pts = [p];
-      for (const c of cabs) pts = pts.concat(toCabinet(d, c).slice(1));
+      for (const c of cabs) pts = pts.concat(toCabinet(view ? pts.at(-1) : d, c).slice(1));
       const back = [...toCabinet(d, cabs[cabs.length - 1])].reverse();
       pts = pts.concat(back.slice(1), [p]);
       travel(sprite('walker', { folder: true }), pts, 2.2 + 0.5 * cabs.length);
@@ -1151,7 +1188,7 @@
     const verdict = ['clean', 'flagged', 'not_run', 'unscanned'].includes(e.verdict) ? e.verdict : 'not_run';
     const label = { clean: 'ADMITTED', flagged: 'TURNED BACK', not_run: 'NO VERDICT · NOT CONNECTED', unscanned: 'ADMITTED UNSCANNED' }[verdict];
     plug.g.setAttribute('class', `booth v-${verdict}`);
-    stampAt(FENCE + 74, AVENUE + 52, label, verdict === 'clean' || verdict === 'unscanned' ? 'admit' : 'stop', 2.6);
+    stampAt(roads.checkpoint.x, roads.checkpoint.y, label, verdict === 'clean' || verdict === 'unscanned' ? 'admit' : 'stop', 2.6);
     const row = el('div', 'ci-row');
     row.append(el('span', '', upper(e.server)), el('span', 'stamp-t ' + verdict, label));
     push('ci', row);
@@ -1300,7 +1337,9 @@
     }
     if (!S) S = freshState();
     const fn = Object.prototype.hasOwnProperty.call(H, e.type) ? H[e.type] : null;
+    if (fn && view && typeof e.day === 'number') setDay(e.day);
     if (fn) fn(e);   // unknown types are ignored
+    if (fn) view?.update(e);
     // A scripted run's events share a timestamp; on a map each needs time to be seen moving.
     if (PACE[e.type]) addHold(PACE[e.type]);
     P.lastT = e.t;
@@ -1496,7 +1535,11 @@
         break;
       case 'v': case 'V': note('NO VIDEO IS BUNDLED WITH THIS PAGE.'); break;
       case 'b': case 'B': note('NO VIDEO IS BUNDLED, AND LIVE RUNS START FROM THE TERMINAL. NOTHING STARTED.'); break;
-      case 'Escape': $('ov-finale').hidden = true; if (P.reportOpen) toggleReport(); break;
+      case 'Escape':
+        if (view) showPanel(null);
+        $('ov-finale').hidden = true;
+        if (P.reportOpen) toggleReport();
+        break;
       default: return;
     }
     ev.preventDefault();
