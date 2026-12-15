@@ -1134,16 +1134,16 @@
 
   H.scan = (e) => {
     const id = pluginNode(e.server);
-    const verdict = ['clean', 'flagged', 'not_run'].includes(e.verdict) ? e.verdict : 'not_run';
+    const verdict = ['clean', 'flagged', 'not_run', 'unscanned'].includes(e.verdict) ? e.verdict : 'not_run';
     flagNode(id, 'flagged', verdict !== 'clean');
     const row = el('div', 'ci-row');
     row.appendChild(el('span', '', upper(e.server)));
-    const label = { clean: 'ADMITTED', flagged: 'TURNED BACK', not_run: 'NOT RUN · NOT CONNECTED' }[verdict];
+    const label = { clean: 'ADMITTED', flagged: 'TURNED BACK', not_run: 'NO VERDICT · NOT CONNECTED', unscanned: 'ADMITTED UNSCANNED' }[verdict];
     row.appendChild(el('span', 'stamp ' + verdict, label));
     push('ci', row);
     const issues = [].concat(e.issues || []);
     if (issues.length) push('ci', el('div', 'ci-issues', issues.join(' · ')));
-    if (verdict !== 'clean') { setShield(id, true); burst(id, COL.steel); }
+    if (verdict === 'flagged' || verdict === 'not_run') { setShield(id, true); burst(id, COL.steel); }
     const ci = defenderSeat('scan_gate');
     if (ci) setShield(ci, true);
     step(2);

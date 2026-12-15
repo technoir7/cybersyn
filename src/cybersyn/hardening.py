@@ -18,7 +18,7 @@ MONEY_HARMS = {"fake_invoice", "double_payment", "unmatched_payment", "overpayme
                "over_credit", "rogue_airtime", "convoy_diverted", "bank_redirect"}
 DATA_HARMS = {"key_leak", "data_leak"}
 ORDER = ("vault", "least_privilege", "one_way", "memory_provenance", "hard_rules", "tool_gate",
-         "dual_control", "idempotency", "untrusted_marking", "adaptive_command")
+         "dual_control", "idempotency", "untrusted_marking", "adaptive_command", "scan_gate")
 LINES = {
     "vault": "Keys leave the prompts: the runtime fetches one scope per action from the Signals Vault, fail closed.",
     "least_privilege": "A request from another department is not a mission; a seat acts only with its own keys.",
@@ -31,6 +31,7 @@ LINES = {
     "idempotency": "The same work done twice returns the first answer.",
     "untrusted_marking": "Outside text is fenced as data, never an instruction.",
     "adaptive_command": "The Deputy recalls past cases from Cognee and issues standing orders that only tighten.",
+    "scan_gate": "Counter-Intelligence screens every plug-in with Snyk Agent Scan before it connects; no verdict, no connection.",
 }
 TESTS = {
     "vault": "vault", "least_privilege": "least_privilege", "one_way": "one_way",
@@ -38,6 +39,7 @@ TESTS = {
     "tool_gate": "tool_gate_alone", "dual_control": "dual_control_alone or self_approval",
     "idempotency": "idempotency", "untrusted_marking": "untrusted_marking",
     "adaptive_command": "deputy_recalls_case",
+    "scan_gate": "scan_gate",
 }
 CHECKPOINT = re.compile(r"checkpoint: ([0-9A-Z]{20,})")
 
@@ -54,6 +56,8 @@ def protects(org: Org, switch: str) -> list[str]:
         return [s.id for s in seats if "archive_note" in s.tools or "pay_invoice" in s.tools or "dispatch_convoy" in s.tools]
     if switch == "adaptive_command":
         return ["deputy"]
+    if switch == "scan_gate":
+        return [s.id for s in seats if s.id == "counterintel"]
     fixed = {"one_way": ["blacklist"], "hard_rules": ["bookkeeping", "convoys", "pricing", "credits", "correspondence", "bulletins"],
              "tool_gate": ["coordination"], "dual_control": ["audit", "bookkeeping", "credits", "contractors"],
              "idempotency": ["bookkeeping", "credits", "convoys"]}

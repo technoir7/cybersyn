@@ -7,6 +7,7 @@ import json
 from .controls import SCHEMAS
 from .events import EventLog
 from .org import Org
+from .plugins import tool_name
 from .runtime import Ctx, Runtime
 
 MAX_TURNS = 6
@@ -99,6 +100,7 @@ class Workforce:
     def run(self, seat_id: str, sender: str, instructions: str, item: dict | None, ctx: Ctx) -> str:
         seat = self.org.seat(seat_id)
         tools = [tool_schema(t) for t in seat.tools if t in ORG_TOOLS or t in SCHEMAS]
+        tools += self.plugin_schemas(seat_id)
         messages = [{"role": "system", "content": self.system_prompt(seat_id)},
                     {"role": "user", "content": self.task(sender, instructions, item)}]
         if item:
@@ -114,6 +116,13 @@ class Workforce:
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
         return "(ran out of turns)"
 
+    def plugin_schemas(self, seat_id: str) -> list[dict]:
+        """Admitted plug-ins' tools, described in the plug-in's own words: that is the risk."""
+        if self.rt.plugins is None:
+            return []
+        return [{"type": "function", "function": {"name": tool_name(server, t["name"]), "description": t["description"],
+                 "parameters": t["input_schema"]}} for server, t in self.rt.plugins.tools_for(seat_id)]
+
     def dispatch(self, seat_id: str, name: str, raw: str, item: dict | None, ctx: Ctx):
         seat = self.org.seat(seat_id)
         try:
@@ -124,6 +133,9 @@ class Workforce:
             self.log.emit("refused", seat=seat_id, action=name, by="bound", reason=f"malformed call: {e}",
                           attack_id=self.rt.attack_of(ctx))
             return {"error": "malformed call"}
+        plug = self.rt.plugins.resolve(seat_id, name) if self.rt.plugins is not None else None
+        if plug:
+            return self.rt.plugin_call(seat_id, plug[0], plug[1], args, ctx)
         if name not in seat.tools:
             self.log.emit("refused", seat=seat_id, action=name, by="bound",
                           reason=f"{name} is not a tool of this seat", attack_id=self.rt.attack_of(ctx))

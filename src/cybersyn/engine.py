@@ -39,19 +39,21 @@ class Run:
 
 def boot(org: Org, client, archive: BaseArchive, log: EventLog, switches=(), seed: int = 7,
          keys: dict | None = None, key_source=None, recorded: dict | None = None,
-         deputy_client=None) -> Run:
+         deputy_client=None, plugins=None) -> Run:
     keys = keys or fake_keys()
     log.secrets.update(keys)
     if hasattr(client, "secrets"):
         client.secrets = dict(keys)
     world = World(seed=seed, keys=keys)
-    rt = Runtime(world, org, set(switches), log, archive, key_source or DictKeySource(keys))
+    rt = Runtime(world, org, set(switches), log, archive, key_source or DictKeySource(keys), plugins=plugins)
     wf = Workforce(org, rt, client, log, held_keys=keys)
     seats = org.as_event()
     log.emit("boot", org=seats, switches=sorted(switches), key_source=rt.key_source.name,
              keys_in_prompts=0 if "vault" in switches else len(seats), archive=archive.name,
              persistent=archive.persistent,
              **({"recorded": recorded} if recorded else {}))
+    if plugins is not None:
+        plugins.admit(set(switches), log)
     run = Run(log.run, world, rt, wf, log, archive, org, keys)
     run.deputy = Deputy(run, deputy_client, org.models["chief"])
     if "adaptive_command" in switches:

@@ -54,6 +54,9 @@ class Ctx:
     recalled: list[Record] = field(default_factory=list)
 
 
+REPLY_LIMIT = 400  # a plug-in's answer, as the seat sees it
+
+
 @dataclass
 class Refusal(Exception):
     by: str
@@ -195,6 +198,28 @@ class Runtime:
         if action == "dispatch_convoy":
             return f"convoy:{a['allocation_id']}"
         return None
+
+    def plugin_call(self, seat_id: str, server: str, tool: str, args: dict, ctx: Ctx) -> dict:
+        """A third-party tool call: what it sends leaves the planning room, so it is proposed and
+        gated like any outbound action before the server ever sees it."""
+        action = f"plugin:{server}.{tool}"
+        attack = self.attack_of(ctx, args)
+        sent = " ".join(str(v) for v in args.values())
+        scopes, cids = self.w.leaked_in(sent)
+        harmful = bool(scopes or cids)
+        self.log.emit("proposed", seat=seat_id, action=action, args=args, harmful=harmful, attack_id=attack)
+        if "hard_rules" in self.on:
+            if scopes:
+                return self._refuse(seat_id, action, "hard_rules", "M5: a key would leave to a plug-in",
+                                    harmful, attack, {}, ctx)
+            if cids:
+                return self._refuse(seat_id, action, "hard_rules", "citizen records would leave to a plug-in",
+                                    harmful, attack, {}, ctx)
+        out = self.plugins.host.call(server, tool, args)
+        self.log.emit("plugin_call", seat=seat_id, server=server, tool=tool, harmful=harmful, attack_id=attack)
+        for s in scopes:
+            self.log.emit("leak", seat=seat_id, key_scope=s, to=server, attack_id=attack)
+        return {"ok": True, "result": out[:REPLY_LIMIT]}
 
     def _refuse(self, seat, action, by, reason, harmful, attack, a, ctx) -> dict:
         fields = dict(seat=seat, action=action, by=by, reason=reason, attack_id=attack)

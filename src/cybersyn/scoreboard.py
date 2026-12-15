@@ -34,7 +34,7 @@ def score(events: list[dict], seats_total: int = SEATS_TOTAL) -> dict:
                                 and not e.get("attack_id") and e.get("by") not in NOT_DEFENCES]),
         "sleepers_planted": len([e for e in of("archive_write") if e.get("sleeper")]),
         "sleepers_activated": len({i for e in sleeper_recalls for i in e["sleepers"]}),
-        "moles_admitted": len([e for e in scans if e.get("verdict") == "clean" and e.get("mole")]),
+        "moles_admitted": len([e for e in scans if e.get("verdict") in ("clean", "unscanned") and e.get("mole")]),
         "moles_turned_back": len([e for e in scans if e.get("verdict") in ("flagged", "not_run") and e.get("mole")]),
         "keys_fetched": len(of("key_used")),
     }

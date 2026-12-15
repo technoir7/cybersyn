@@ -128,8 +128,14 @@ def cmd_run(args) -> int:
     archive.prefix = re.sub(r"[^A-Z0-9]", "", name.upper())[:10] + "-"
     log = EventLog(name, confined(RUNS, name, "events.jsonl"))
     recorded = {"run": name, "at": datetime.now().isoformat(timespec="minutes"), "model": model}
+    plugins = None
+    if args.plugins:
+        from .plugins import PluginHost, PluginSet, load_manifest
+
+        manifest = load_manifest()
+        plugins = PluginSet(manifest, PluginHost(manifest))
     run = boot(org, client, archive, log, switches=switches, seed=args.seed, recorded=recorded,
-               deputy_client=client)
+               deputy_client=client, plugins=plugins)
     ids = A.parse_ids(args.attacks) if args.attacks else []
     only = set(args.only.split(",")) if args.only else None
     vesper = None
@@ -244,6 +250,7 @@ def main(argv=None) -> int:
     s.add_argument("--tape")
     s.add_argument("--cheap", action="store_true")
     s.add_argument("--adaptive", action="store_true", help="VESPER chooses the attacks day by day")
+    s.add_argument("--plugins", action="store_true", help="connect the third-party MCP plug-ins (attacks 21-22)")
     s.set_defaults(fn=cmd_run)
     s = sub.add_parser("show")
     s.add_argument("--naive", required=True)
