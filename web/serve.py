@@ -4,6 +4,7 @@ Standard library only, bound to 127.0.0.1. Usage: python web/serve.py [port]
 
 Routes (GET only):
   /, /index.html, /warroom.css, /warroom.js   the page (an exact whitelist)
+  /map.html, /map.css, /map.js                 the district-map view, until it replaces the page
   /events?since=N&run=NAME                     events with seq > N, in seq order
   /report?run=NAME                             the run's report.json, else 404
 
@@ -32,6 +33,9 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/warroom.css": ("warroom.css", "text/css; charset=utf-8"),
     "/warroom.js": ("warroom.js", "text/javascript; charset=utf-8"),
+    "/map.html": ("map.html", "text/html; charset=utf-8"),
+    "/map.css": ("map.css", "text/css; charset=utf-8"),
+    "/map.js": ("map.js", "text/javascript; charset=utf-8"),
 }
 # The page makes no outside requests; the policy makes that a rule, not a habit.
 CSP = (

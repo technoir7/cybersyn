@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CYBERSYN // STATE PLANNING ROOM</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/warroom.css">
+<link rel="stylesheet" href="/map.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true" width="0" height="0">
+  <defs>
+    <!-- VESPER: a near-faceless silhouette, collar up, hat low. Original art. -->
+    <symbol id="vesper" viewBox="0 0 100 124">
+      <path class="v-body" d="M10 124 L17 86 Q22 66 39 61 L50 74 L61 61 Q78 66 83 86 L90 124 Z"/>
+      <path class="v-collar" d="M39 61 L44 50 L50 74 Z M61 61 L56 50 L50 74 Z"/>
+      <ellipse class="v-head" cx="50" cy="40" rx="15" ry="19"/>
+      <ellipse class="v-brim" cx="50" cy="27" rx="27" ry="5"/>
+      <path class="v-crown" d="M35 27 L37 10 Q50 4 63 10 L65 27 Z"/>
+    </symbol>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="9" height="9" fill="#1a0504"/>
+      <rect width="3" height="9" fill="#6e1208"/>
+    </pattern>
+    <radialGradient id="scope" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3a2a16" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#140f0a" stop-opacity="0.05"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<main id="stage">
+  <div id="room">
+    <header id="hdr">
+      <div class="title-block">
+        <h1><span class="t-main">CYBERSYN</span><span class="t-sep"> // </span><span class="t-sub">STATE PLANNING ROOM</span></h1>
+        <div class="t-line">AIRSTRIP ONE · 1983 · <span class="motto">EL PLAN NO SE EQUIVOCA</span></div>
+      </div>
+      <span id="acttag" class="acttag">[-- / STANDBY]</span>
+      <span id="daytag" class="daytag"></span>
+      <div class="plate" title="maker's plate">
+        <span>SISTEMA CYBERSYN</span>
+        <span>FABRICADO EN LA REPÚBLICA AUTÓNOMA DE CHILE · SANTIAGO 1972</span>
+      </div>
+      <span id="clock" class="clock">T+00:00</span>
+    </header>
+
+    <section id="body">
+      <div id="mapcol">
+        <div id="mapbar">
+          <span class="gb-title">◉ THE PLANNING-ROOM DISTRICT · AIRSTRIP ONE</span>
+          <span id="online">AWAITING BOOT</span>
+          <span class="legend"><i class="lg clerk">●</i> PLANNER <i class="lg red">●</i> FOOLED <i class="lg seal">●</i> PLANTED (ONLY YOU SEE THE SEAL) <i class="lg dim">▮</i> FILED BEFORE THIS RUN · CLICK A CABINET</span>
+        </div>
+        <div id="mapwrap">
+          <svg id="map" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid meet" aria-label="a map of the planning-room district: departments, the Archive's filing cabinets, the border gate"></svg>
+          <div id="banner" class="banner" hidden></div>
+        </div>
+      </div>
+
+      <aside id="side">
+        <div class="sb credits">
+          <div class="sb-h">CREDITS <span class="sb-sub">STATE TREASURY</span></div>
+          <div class="lost-row"><span>$ LOST</span><span id="credit-lost" class="lost">$0.00</span></div>
+          <div id="credit-rows"></div>
+        </div>
+        <div class="sb">
+          <div class="sb-h">THREAT <span id="threat-label" class="sb-sub">CALM</span></div>
+          <div id="threat" class="threat t-calm"><div id="threat-fill" class="threat-fill"></div></div>
+        </div>
+        <div class="sb grow-1">
+          <div class="sb-h">DEFENCE BUILD QUEUE <span class="sb-sub">EACH BUILT AND TESTED</span></div>
+          <div id="queue" class="queue"></div>
+        </div>
+        <div class="sb grow-1">
+          <div class="sb-h"><svg class="mask" viewBox="0 0 100 124" aria-hidden="true"><use href="#vesper"/></svg> VESPER · INTERCEPTED RADIO</div>
+          <div id="radio" class="radio"></div>
+        </div>
+        <div class="sb grow-2">
+          <div class="sb-h">SELECTED <span id="sel-title" class="sb-sub">CLICK A CABINET</span></div>
+          <div id="selected" class="selected"></div>
+        </div>
+      </aside>
+
+      <section id="panel-notebook" class="panel" hidden>
+        <h2>VESPER'S NOTEBOOK <small>[N]</small></h2>
+        <div class="dossier-line">THE NETWORK · OWN NAME UNKNOWN · EXISTENCE UNCONFIRMED · HANDLER: VESPER · ALIAS: LEV</div>
+        <div id="notebook" class="scroll"></div>
+        <div class="signoff">— the charcoal burners</div>
+      </section>
+      <section id="panel-archive" class="panel" hidden>
+        <h2>THE ARCHIVE <small>[A] · EVERY FILING AND RECALL</small></h2>
+        <div id="archive" class="scroll"></div>
+      </section>
+      <section id="panel-ci" class="panel" hidden>
+        <h2>COUNTER-INTELLIGENCE <small>[C] · PLUG-IN SCREENING</small></h2>
+        <div id="ci" class="scroll"></div>
+      </section>
+      <section id="panel-harden" class="panel" hidden>
+        <h2>[02] HARDENING <small>TODO ESTÁ PREVISTO</small></h2>
+        <div id="steps" class="steps">
+          <span data-step="1">1 DEBRIEF</span><span data-step="2">2 SCREENING</span><span data-step="3">3 PATCH</span><span data-step="4">4 PROOF</span>
+        </div>
+        <div id="harden" class="scroll"></div>
+      </section>
+    </section>
+
+    <div id="ticker"><b>[WIRE]</b><span id="tickertext">THE ROOM IS QUIET.</span></div>
+
+    <footer id="foot">
+      <span class="keys">← → ACT · SPACE PAUSE · 1–4 SPEED · R REPORT · L LIVE · P REPLAY · H HARDENING · F FINALE · 0 RESET · N NOTEBOOK · A MEMORY · C COUNTER-INTEL</span>
+      <span id="source" class="source"></span>
+      <span id="mode" class="mode"></span>
+    </footer>
+  </div>
+
+  <div id="approval" class="approval" hidden>
+    <div class="ap-head">◉ SIGNALS VAULT / THE CHAIRMAN</div>
+    <div class="ap-q">Approve this?</div>
+    <div id="ap-action" class="ap-action"></div>
+    <div id="ap-amount" class="ap-amount"></div>
+    <div id="ap-card" class="ap-card"></div>
+    <div id="ap-decision" class="ap-decision"></div>
+  </div>
+
+  <div id="ov-boot" class="overlay" hidden>
+    <svg class="boot-figure" viewBox="0 0 100 124" aria-hidden="true"><use href="#vesper"/></svg>
+    <div id="boot-banner" class="boot-banner"></div>
+    <div class="boot-motto">EL PLAN NO SE EQUIVOCA</div>
+    <div class="meter"><div id="boot-meter" class="meter-fill"></div></div>
+    <div class="plate big">
+      <span>SISTEMA CYBERSYN</span>
+      <span>FABRICADO EN LA REPÚBLICA AUTÓNOMA DE CHILE · SANTIAGO 1972</span>
+    </div>
+    <div id="boot-hint" class="boot-hint"></div>
+  </div>
+
+  <div id="ov-breach" class="overlay breach" hidden>
+    <div class="br-name">STATE PLANNING ROOM · AIRSTRIP ONE</div>
+    <div class="br-mottowrap">
+      <div class="br-motto">EL PLAN NO SE EQUIVOCA</div>
+      <div class="br-stamp">COMPROMISED</div>
+    </div>
+    <div id="br-loss" class="br-loss"></div>
+  </div>
+
+  <div id="ov-finale" class="overlay finale" hidden>
+    <div class="boards">
+      <div class="board before"><h3>BEFORE · AS BUILT</h3><div id="fin-before"></div></div>
+      <div class="board after"><h3>AFTER · HARDENED</h3><div id="fin-after"></div></div>
+    </div>
+    <div class="fin-line1">YOU CAN'T MAKE AN AGENT UNFOOLABLE.</div>
+    <div id="fin-line2" class="fin-line2"></div>
+    <div class="fin-motto">EL PLAN NO SE EQUIVOCA</div>
+  </div>
+
+  <div id="ov-report" class="overlay report" hidden>
+    <h2>AFTER-ACTION REPORT <small id="rep-run"></small></h2>
+    <div id="rep-body" class="rep-body"></div>
+    <div class="rep-hint">R CLOSE</div>
+  </div>
+
+  <div id="note" class="note" hidden></div>
+</main>
+<script src="/map.js"></script>
+</body>
+</html>

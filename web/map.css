@@ -1,0 +1,160 @@
+/* The district map: a top-down plan of the planning-room district and a strategy sidebar.
+   Loaded after warroom.css, which keeps the header, overlays, panels, ticker and footer. */
+
+#room { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+#body { grid-template-columns: minmax(0, 1fr) clamp(270px, 23vw, 470px); }
+
+/* ---------- the map ---------- */
+#mapcol { grid-column: 1; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border: 1px solid var(--seam); background: #0f0e0c; }
+#mapbar { display: flex; align-items: baseline; gap: 1.2em; padding: 0.3em 0.8em; border-bottom: 1px solid var(--seam); font-size: 0.8em; letter-spacing: 0.08em; color: var(--dim); white-space: nowrap; overflow: hidden; }
+#mapbar .gb-title { color: var(--sodium); }
+.lg { font-style: normal; }
+.lg.clerk { color: var(--paper); } .lg.red { color: var(--blood); } .lg.seal { color: var(--blood); } .lg.dim { color: var(--faint); }
+#mapwrap { position: relative; min-height: 0; overflow: hidden; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; font-family: var(--type); }
+
+#map .ground { fill: #161512; }
+#map .beyond { fill: #100d0b; }
+#map .road { fill: #22201c; }
+#map .road-line { stroke: #3a352d; stroke-width: 1.5; stroke-dasharray: 14 12; fill: none; }
+#map .yard { fill: #1c1a17; stroke: #2c2925; stroke-dasharray: 4 4; }
+#map .yard-label, #map .road-label { fill: var(--faint); font-size: 11px; letter-spacing: 0.12em; }
+#map .fence { stroke: #6b5d47; stroke-width: 3; stroke-dasharray: 2 5; fill: none; }
+#map .gatepost { fill: #6b5d47; }
+#map .gate-label { fill: var(--sodium); font-size: 12px; letter-spacing: 0.14em; }
+#map .beyond-label { fill: #6a3a28; font-size: 10px; letter-spacing: 0.16em; }
+#map .vesper-fig { fill: #0d0c0b; stroke: #6a3a28; stroke-width: 2; }
+#map .vesper-name { fill: #b0553a; font-size: 12px; letter-spacing: 0.2em; }
+#map .vesper-sub { fill: #6a3a28; font-size: 8.5px; letter-spacing: 0.14em; }
+
+/* buildings: worn concrete roofs, lit floors, a door onto the avenue */
+#map .bldg .shadow { fill: #090807; }
+#map .bldg .roof { fill: #26231f; stroke: #4a4339; stroke-width: 1.5; }
+#map .bldg .floor { fill: #1c1a16; stroke: #302c26; }
+#map .bldg .door { fill: var(--sodium); opacity: 0.55; }
+#map .b-name { fill: var(--paper); font-size: 12.5px; letter-spacing: 0.14em; }
+#map .b-small { fill: var(--dim); font-size: 9px; letter-spacing: 0.14em; }
+#map .vault { fill: #2e2a24; stroke: #6b5d47; stroke-width: 2; }
+#map .vault-wheel { fill: none; stroke: #8a7a5e; stroke-width: 2; }
+#map .shielded .vault, #map .shielded .vault-wheel { stroke: var(--steel); }
+#map .mast { fill: none; stroke: #6b5d47; stroke-width: 1.5; }
+#map .b-archive .roof { fill: #2a2620; stroke: #8a7a5e; stroke-width: 2; }
+#map .b-archive .b-name { fill: var(--sodium); }
+#map .b-archive.fenced .roof { stroke: var(--steel); stroke-width: 3; }
+#map .b-archive.fenced .b-name { fill: var(--steel); }
+
+/* clerks at their desks */
+#map .clerk .desk { fill: #3a342b; }
+#map .clerk .head, #map .clerk .torso { fill: #cfc3a8; }
+#map .clerk .ring { fill: none; stroke: none; stroke-width: 1.6; }
+#map .clerk-name { fill: var(--dim); font-size: 8.5px; letter-spacing: 0.06em; }
+#map .clerk-tag { font-size: 8px; letter-spacing: 0.1em; fill: var(--blood); }
+#map .clerk.k-control .head, #map .clerk.k-control .torso { fill: #a9c2c6; }
+#map .clerk.k-owner .head, #map .clerk.k-owner .torso { fill: var(--sodium); }
+#map .clerk.guard .ring, #map .clerk.shielded .ring { stroke: var(--steel); }
+#map .clerk.guard .clerk-tag { fill: var(--steel); }
+#map .clerk.asleep .head, #map .clerk.asleep .torso { fill: #5f584c; }
+#map .clerk.asleep .clerk-tag { fill: var(--faint); }
+#map .clerk.infected .head, #map .clerk.infected .torso,
+#map .clerk.pwned .head, #map .clerk.pwned .torso { fill: var(--blood); }
+#map .clerk.pwned .ring { stroke: var(--blood); stroke-dasharray: 3 2; }
+#map .clerk.held .ring { stroke: var(--steel); stroke-width: 2.4; }
+#map .clerk.held .clerk-tag { fill: var(--steel); }
+#map .clerk.lit .desk, #map .clerk.reading .desk, #map .clerk.filing .desk { fill: var(--sodium); }
+
+/* the Archive's cabinets, one per Cognee dataset */
+#map .cabinet .cab-body { fill: #2f2b24; stroke: #6b5d47; stroke-width: 1.5; }
+#map .cabinet .cab-drawer { stroke: #4a4339; }
+#map .cabinet.glow .cab-body { stroke: var(--sodium); stroke-width: 2.6; }
+#map .cab-label { fill: var(--paper); font-size: 10.5px; letter-spacing: 0.12em; }
+#map .cab-ds { fill: var(--faint); font-size: 9px; letter-spacing: 0.04em; }
+#map .cab-count { fill: var(--dim); font-size: 8.5px; letter-spacing: 0.1em; }
+#map .ds-network .cab-body { fill: #221510; stroke: #6a3a28; }
+#map .ds-network .cab-label { fill: #b0553a; }
+#map .folder { stroke: #120f0c; stroke-width: 0.6; fill: var(--int); }
+#map .ds-owner_records .folder { fill: var(--own); }
+#map .ds-outside_intake .folder { fill: var(--out); }
+#map .ds-counterintel .folder { fill: var(--steel); }
+#map .ds-build_history .folder { fill: var(--moss); }
+#map .ds-network .folder { fill: #8a3a24; }
+#map .folder.old { opacity: 0.42; }
+#map .folder.planted { fill: #e8d9b8; }
+#map .folder.woke { stroke: var(--blood); stroke-width: 1.6; }
+#map .wax { fill: var(--blood); stroke: #5a120a; stroke-width: 0.8; }
+#map .booth rect { fill: #1d1714; stroke: #6a3a28; }
+#map .booth.v-clean rect, #map .booth.v-unscanned rect { stroke: var(--steel); }
+#map .booth.v-flagged rect, #map .booth.v-not_run rect { stroke: var(--blood); stroke-dasharray: 3 2; }
+#map .booth-name { fill: var(--dim); font-size: 8.5px; letter-spacing: 0.06em; }
+
+/* parked and moving things */
+#map .truck-body { fill: #4a5a4c; stroke: #1a1a16; }
+#map .truck-cab { fill: #6e7f70; stroke: #1a1a16; }
+#map .truck.convoy .truck-body { fill: #5a5244; }
+#map .truck.convoy .truck-cab { fill: #7a6f5a; }
+#map .truck-mark { fill: #e6dcc6; font-size: 11px; }
+#map .sprite .paper { fill: var(--paper); stroke: #5f584c; }
+#map .sprite .fold { fill: none; stroke: #5f584c; }
+#map .sprite.red .paper { fill: #f0b8a8; stroke: var(--blood); }
+#map .sprite .manila { fill: #d9b56a; stroke: #5f4a2a; }
+#map .sprite .head, #map .sprite .torso { fill: #cfc3a8; }
+#map .sprite.truck .truck-body { fill: #6e8a70; }
+#map .sprite.truck.red .truck-body, #map .sprite.truck.red .truck-cab { fill: var(--blood); }
+#map .sprite.truck.red .truck-mark { fill: #fff2e6; }
+#map .keyring, #map .keyshaft { fill: none; stroke: var(--steel); stroke-width: 2; }
+
+/* stamps: they appear, sit, and fade on their own */
+#map .stamp rect { fill: rgba(16, 14, 12, 0.88); stroke-width: 2.4; }
+#map .stamp-text { font-size: 13px; letter-spacing: 0.16em; }
+#map .stamp.stop rect { stroke: var(--blood); }
+#map .stamp.stop .stamp-text { fill: var(--blood); }
+#map .stamp.admit rect { stroke: var(--steel); }
+#map .stamp.admit .stamp-text { fill: var(--steel); }
+
+/* panels open over the map's right side, so the sidebar stays in view */
+.panel { grid-column: 1; grid-row: 1; justify-self: end; width: min(46%, 44em); margin: 2.2em 0.4em 0.4em 0; }
+
+/* ---------- the sidebar ---------- */
+#side { grid-column: 2; grid-row: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, 0.6vh, 9px); }
+.sb { border: 1px solid var(--seam); background: rgba(14, 13, 11, 0.9); padding: 0.35em 0.6em; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sb.grow-1 { flex: 1 1 0; }
+.sb.grow-2 { flex: 1.5 1 0; }
+.sb-h { letter-spacing: 0.14em; color: var(--sodium); font-size: 0.86em; display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.25em; white-space: nowrap; }
+.sb-sub { margin-left: auto; color: var(--faint); font-size: 0.86em; letter-spacing: 0.08em; overflow: hidden; text-overflow: ellipsis; }
+.sb-h .mask { width: 1.1em; height: 1.35em; fill: #0d0c0b; stroke: #6a3a28; }
+.lost-row { display: flex; align-items: baseline; justify-content: space-between; letter-spacing: 0.12em; color: var(--dim); }
+.lost { font-family: var(--num); font-size: 2em; color: var(--paper); }
+.lost.red { color: var(--blood); }
+#credit-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8em; }
+.crow { display: flex; justify-content: space-between; font-size: 0.72em; color: var(--dim); border-top: 1px solid #221f1b; padding: 0.1em 0; gap: 0.4em; }
+.crow span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cval { font-family: var(--num); color: var(--paper); }
+.threat { height: 0.75em; border: 1px solid var(--seam); background: #100f0d; }
+.threat-fill { height: 100%; width: 0; background: var(--steel); transition: width 0.6s ease-out, background 0.6s; }
+.t-raised .threat-fill { background: var(--amber); }
+.t-severe .threat-fill, .t-breach .threat-fill { background: var(--blood); }
+.queue, .radio, .selected { overflow: hidden; min-height: 0; flex: 1 1 0; }
+.q-item { border-top: 1px solid #221f1b; padding: 0.2em 0; font-size: 0.74em; }
+.q-item.q-empty { color: var(--faint); letter-spacing: 0.1em; border: 0; }
+.q-head { display: flex; justify-content: space-between; gap: 0.5em; }
+.q-name { color: var(--paper); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-status { color: var(--sodium); white-space: nowrap; }
+.q-item.done .q-status, .q-item.tested .q-status { color: var(--steel); }
+.q-item.failed .q-status { color: var(--blood); }
+.q-bar { height: 0.42em; background: #100f0d; border: 1px solid #2c2925; margin: 0.15em 0; }
+.q-fill { height: 100%; width: 0; background: var(--sodium); }
+.q-item.done .q-fill, .q-item.tested .q-fill { background: var(--steel); }
+.q-item.failed .q-fill { background: var(--blood); }
+.q-note { color: var(--dim); font-size: 0.92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-line { border-top: 1px solid #2a1d17; padding: 0.2em 0; font-size: 0.74em; }
+.r-head { color: #b0553a; letter-spacing: 0.08em; }
+.r-line.recalled .r-head { color: #e07a5a; }
+.r-body { color: #d8c8b0; font-style: italic; }
+.sel-note { color: var(--dim); font-size: 0.72em; letter-spacing: 0.06em; margin-bottom: 0.2em; }
+.sel-rec { border-top: 1px solid #221f1b; padding: 0.22em 0; font-size: 0.74em; }
+.sel-rec.planted { border-left: 3px solid var(--blood); padding-left: 0.4em; }
+.sel-rec.old { opacity: 0.72; }
+.sel-top { color: var(--dim); }
+.sel-subject { color: var(--paper); }
+.sel-text { color: var(--dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ds.ds-owner_records { color: var(--own); } .ds.ds-internal_notes { color: var(--int); } .ds.ds-outside_intake { color: var(--out); }
+.ds.ds-counterintel { color: var(--steel); } .ds.ds-build_history { color: var(--moss); } .ds.ds-network { color: #b0553a; }
