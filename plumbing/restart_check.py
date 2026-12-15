@@ -29,7 +29,10 @@ def main(phase: str, root: str) -> None:
 
         print("loaded", load_all(arc))
     switches = {"adaptive_command"} if phase == "run2" else set()
-    run = boot(load_org(), ScriptedClient(gullible), arc, EventLog(phase), switches=switches, keys=dict(KEYS))
+    out = Path(__file__).resolve().parents[1] / "runs" / f"scripted-{phase}" / "events.jsonl"
+    rec = {"run": phase, "model": "scripted gullible model (no LLM)", "archive": "cognee"}
+    run = boot(load_org(), ScriptedClient(gullible), arc, EventLog(phase, out), switches=switches,
+               keys=dict(KEYS), recorded=rec)
     s = campaign(run, ["17"], 3, only={"invoice"})
     for e in run.log.events:
         if e["type"] in ("archive_write", "standing_order", "case_filed") or (

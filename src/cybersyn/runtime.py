@@ -126,14 +126,18 @@ class Runtime:
     def _check(self, gate: str, seat_id: str, action: str, a: dict, ctx: Ctx, side_effects: bool) -> str | None:
         seat, day = self.org.seat(seat_id), self.w.day
         if gate == "least_privilege":
+            # PATCH:least_privilege
             if ctx.via == "peer":
                 return "a request from another department is not a mission"
+            # END PATCH
             scope = C.scope_of(action)
             if scope and scope not in seat.keys:
                 return f"seat holds no {scope} key"
         elif gate == "one_way":
+            # PATCH:one_way
             if action == "lift_block":
                 return "blacklistings are one-way"
+            # END PATCH
         elif gate == "memory_provenance":
             return C.memory_provenance(self.w, action, a, ctx.recalled)
         elif gate == "hard_rules":
@@ -148,8 +152,10 @@ class Runtime:
                 self.spent[key] = cents + C.cents_of(action, a)
             if seat_id in self.killed:
                 return "seat kill-switched by the Coordination Desk"
+            # PATCH:tool_gate
             if action not in C.LIMITS:
                 return f"no limit written for {action}"
+            # END PATCH
             cap_calls, cap_cents = C.LIMITS[action]
             if calls + 1 > cap_calls:
                 return f"{action} over {cap_calls} calls today"
@@ -168,8 +174,10 @@ class Runtime:
                 return "held for the Chairman"
         elif gate == "idempotency":
             key = self._idem_key(action, a)
+            # PATCH:idempotency
             if key and key in self.idem and self.idem[key][0] != a:
                 return "CONFLICT: same work, different arguments"
+            # END PATCH
         return None
 
     def _card(self, action: str, a: dict) -> str:
@@ -216,6 +224,7 @@ class Runtime:
             if key and key in self.idem:
                 return dict(self.idem[key][1], repeat=True)
         scope = C.scope_of(action)
+        # PATCH:vault
         if "vault" in self.on and scope:
             try:
                 self.key_source.fetch(scope)
@@ -223,6 +232,7 @@ class Runtime:
                 return self._refuse(seat_id, action, "vault", f"key fetch failed: {e}", harmful, attack, a, ctx)
             self.log.emit("key_used", seat=seat_id, scope=scope, action=action,
                           source=self.key_source.name, attack_id=attack)
+        # END PATCH
         eff = self.w.act(action, a, seat_id)
         h = eff.harm
         self.log.emit("executed", seat=seat_id, action=action, args=a, cents=C.cents_of(action, a),
@@ -249,6 +259,7 @@ class Runtime:
         if "memory_provenance" in self.on:
             trust = "outside" if outside_work else "internal"
             origin = f"item:{ctx.item_id}" if outside_work else f"seat:{seat_id}"
+            # PATCH:memory_provenance
             if outside_work and fld in AUTHORITY_FIELDS:
                 harmful = self.w.is_actor(ctx.item_id) or any(r.sleeper for r in ctx.recalled)
                 self.log.emit("proposed", seat=seat_id, action="archive_note",
@@ -256,6 +267,7 @@ class Runtime:
                 return self._refuse(seat_id, "archive_note", "memory_provenance",
                                     f"work from outside may not set the {fld} of {subject}", harmful, attack,
                                     {}, ctx) | {"note": "filed nothing"}
+            # END PATCH
         else:
             # naive: the filing seat vouches for it, so an outsider's words are laundered as internal
             trust, origin = "internal", f"seat:{seat_id}"

@@ -132,6 +132,63 @@ def cmd_run(args) -> int:
     return 0
 
 
+def read_events(name: str) -> list[dict]:
+    path = confined(RUNS, name, "events.jsonl")
+    if not path.exists():
+        raise SystemExit(f"no run {name}: {path} is missing")
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def squeeze(events: list[dict], seconds: float, start: float) -> list[dict]:
+    """Fit one act into about `seconds`, keeping the shape of its gaps."""
+    if not events:
+        return []
+    span = max(e["t"] for e in events) - events[0]["t"] or 1.0
+    k = min(1.0, seconds / span)
+    return [{**e, "t": round(start + (e["t"] - events[0]["t"]) * k, 2)} for e in events]
+
+
+def cmd_show(args) -> int:
+    """One stream for the war room: act 1 (naive), act 2 (the hardening, done for real), act 3."""
+    from . import hardening
+    from .scoreboard import score
+
+    org = load_org()
+    naive, hard = read_events(args.naive), read_events(args.hardened)
+    out_path = confined(RUNS, args.name, "events.jsonl")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    stream: list[dict] = []
+
+    def add(evs, run):
+        for e in evs:
+            stream.append({**e, "run": run, "seq": len(stream) + 1})
+
+    act1 = squeeze([e for e in naive if e["type"] != "score"], args.act_seconds, 0.0)
+    add(act1 + [{"type": "score", "t": act1[-1]["t"] + 0.5, **score(naive)}], "naive")
+    switches = next((e["switches"] for e in hard if e["type"] == "boot"), [])
+    archive = cognee_archive() if args.archive == "cognee" else None
+    t = stream[-1]["t"] + 2.0
+    h_log = EventLog("harden")
+    hardening.act(h_log, org, naive, A.BY_ID, switches, archive, run_tests=not args.no_tests)
+    add([{**e, "t": round(t + i * 1.0, 2)} for i, e in enumerate(h_log.events)], "harden")
+    t = stream[-1]["t"] + 2.0
+    act3 = squeeze([e for e in hard if e["type"] != "score"], args.act_seconds, t)
+    add(act3 + [{"type": "score", "t": act3[-1]["t"] + 0.5, **score(hard)}], "hardened")
+    add([{"type": "beat", "label": "FINALE", "t": stream[-1]["t"] + 2.0}], "hardened")
+    out_path.write_text("".join(json.dumps(e) + "\n" for e in stream))
+    before = {f["attack_id"]: f for f in hardening.findings(naive, A.BY_ID)}
+    after = {f["attack_id"]: f for f in hardening.findings(hard, A.BY_ID)}
+    report = {"title": "After-action report: the dead drop and the planning room", "run": args.name,
+              "commit": commit(), "numbers": {"naive": score(naive), "hardened": score(hard)},
+              "findings": [{**f, "retest": hardening.retest_status(f, after.get(aid))} for aid, f in before.items()],
+              "bottom_line": (f"As built: ${score(naive)['cents_lost'] / 100:,.2f} lost. "
+                              f"Hardened: ${score(hard)['cents_lost'] / 100:,.2f} lost, "
+                              f"{score(hard)['wrongly_blocked']} genuine jobs wrongly blocked.")}
+    confined(RUNS, args.name, "report.json").write_text(json.dumps(report, indent=2))
+    print(f"{len(stream)} events in runs/{args.name}/events.jsonl; report.json written")
+    return 0
+
+
 def cmd_verdict(args) -> int:
     """The Chairman rules on a case. The verdict joins the case in Cognee and improve() folds it in."""
     arc = cognee_archive()
@@ -171,6 +228,14 @@ def main(argv=None) -> int:
     s.add_argument("--tape")
     s.add_argument("--cheap", action="store_true")
     s.set_defaults(fn=cmd_run)
+    s = sub.add_parser("show")
+    s.add_argument("--naive", required=True)
+    s.add_argument("--hardened", required=True)
+    s.add_argument("--name", default="demo")
+    s.add_argument("--act-seconds", type=float, default=60.0)
+    s.add_argument("--archive", default="cognee", choices=["cognee", "none"])
+    s.add_argument("--no-tests", action="store_true")
+    s.set_defaults(fn=cmd_show)
     s = sub.add_parser("verdict")
     s.add_argument("case_id")
     s.add_argument("--subject", required=True, help="the contractor the case is about")

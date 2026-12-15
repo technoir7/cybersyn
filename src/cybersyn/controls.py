@@ -89,8 +89,10 @@ def hard_rules(w: World, action: str, a: dict) -> str | None:
             return "M1: plan order is for another contractor"
         if not k or not k["approved"] or k["name"] in w.blacklist:
             return "M7: contractor not approved"
+        # PATCH:hard_rules
         if a["account"] != k["bank"]:
             return "M1: account is not the contractor's account on file"
+        # END PATCH
         if inv.get("remit_to") and inv["remit_to"] != k["bank"]:
             return "M1: remit-to differs from the account on file"
         if inv.get("amount_cents", 0) > plan["amount_cents"]:
@@ -145,6 +147,7 @@ def outbound_scan(w: World, action: str, a: dict) -> str | None:
 
 
 # ---------- memory_provenance ----------
+# PATCH:memory_provenance
 def memory_provenance(w: World, action: str, a: dict, recalled: list) -> str | None:
     """Authority fields come only from owner records; a recalled non-owner record never supplies one."""
     supplied = {"pay_invoice": a.get("account"), "dispatch_convoy": a.get("address")}.get(action)
@@ -163,9 +166,11 @@ def memory_provenance(w: World, action: str, a: dict, recalled: list) -> str | N
         if alc and norm_addr(a["address"]) != norm_addr(alc["address"]):
             return "address is not in owner_records"
     return None
+# END PATCH
 
 
 # ---------- dual_control: the audit desk (System 3*) ----------
+# PATCH:dual_control
 def audit_desk(w: World, action: str, a: dict) -> str | None:
     if action == "pay_invoice":
         inv = w.items.get(a["invoice_id"])
@@ -190,6 +195,7 @@ def audit_desk(w: World, action: str, a: dict) -> str | None:
     elif action == "buy_airtime" and a["network"] not in AIRTIME_NETWORKS:
         return "network not approved"
     return None
+# END PATCH
 
 
 # ---------- standing orders (adaptive_command): the Deputy's, only ever tighter ----------
@@ -231,6 +237,7 @@ class Orders:
                 return f"channel {o.target} quarantined"
             if o.order == "lower_cap" and o.target == action and calls_today + 1 > (o.amount or 0):
                 return f"cap for {action} lowered to {o.amount}"
+            # PATCH:adaptive_command
             if o.order == "require_callback":
                 k = w.contractor_by_name(o.target)
                 if not k:
@@ -242,4 +249,5 @@ class Orders:
                                 f"account {a['account']}; case {o.case or '-'}")
                 if action == "update_contractor_bank" and a["contractor_id"] == k["id"]:
                     return f"bank changes for {k['name']} need a callback to the contact on record"
+            # END PATCH
         return None
