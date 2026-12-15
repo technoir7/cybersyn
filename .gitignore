@@ -11,3 +11,4 @@ runs/
 tapes/
 *.log
 .DS_Store
+.playwright-mcp/
