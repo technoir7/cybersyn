@@ -1485,11 +1485,9 @@
         showMode();
         break;
       }
-      case 'l': case 'L':
-        note('LIVE RUNS START FROM THE TERMINAL; THIS PAGE CANNOT START ONE. STILL SHOWING: ' + (recordedLabel ? 'THE RECORDED RUN' : `RUN ${upper(RUN)}`) + '.');
-        break;
+      // L (live) is handled by live.js, shared by every view.
       case 'v': case 'V': note('NO VIDEO IS BUNDLED WITH THIS PAGE.'); break;
-      case 'b': case 'B': note('NO VIDEO IS BUNDLED, AND LIVE RUNS START FROM THE TERMINAL. NOTHING STARTED.'); break;
+      case 'b': case 'B': note('NO VIDEO IS BUNDLED WITH THIS PAGE.'); break;
       case 'Escape': $('ov-finale').hidden = true; if (P.reportOpen) toggleReport(); break;
       default: return;
     }

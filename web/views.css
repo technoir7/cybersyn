@@ -5,3 +5,10 @@
 .views a:hover { opacity: 1; }
 .views a.on { opacity: 1; background: #e8b04a; border-color: #e8b04a; color: #14110c; }
 .views kbd { font: inherit; opacity: 0.6; margin-left: 0.3em; }
+
+/* live mode's badge: what the page is showing, always said in words */
+#live-badge { position: fixed; left: 50%; top: 0.4em; transform: translateX(-50%); z-index: 50; padding: 0.35em 1em;
+  font: 700 14px/1.2 "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.08em; border: 2px solid; max-width: 70vw; text-align: center; }
+#live-badge.live { background: #3a0d08; color: #ffd9cf; border-color: #ff4a2a; }
+#live-badge.pending { background: #2e2410; color: #ffd27a; border-color: #e8b04a; }
+#live-badge.bad { background: #fff1cc; color: #5a1a00; border-color: #c0392b; }
