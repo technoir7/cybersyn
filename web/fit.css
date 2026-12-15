@@ -1,0 +1,6 @@
+/* The frame fit.js sizes: without it, --vw and --vh are the window's own units. */
+:root { --vw: 1vw; --vh: 1vh; --app-w: 100vw; --app-h: 100vh; --app-y: 0px; }
+html.framed, html.framed body { background-color: #000; }
+/* A transform makes the body the box that fixed elements (the desk, overlays, badges) pin to. */
+html.framed body { position: relative; width: var(--app-w); height: var(--app-h); margin: var(--app-y) auto 0;
+  overflow: hidden; transform: translateZ(0); }

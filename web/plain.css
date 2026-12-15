@@ -10,7 +10,7 @@
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: var(--ph);
-  font: clamp(16px, 0.6vw + 0.6vh, 21px)/1.42 "IBM Plex Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  font: clamp(16px, calc(0.6 * var(--vw)) + calc(0.6 * var(--vh)), 21px)/1.42 "IBM Plex Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
   text-shadow: 0 0 2px rgba(125, 255, 149, 0.55), 0 0 9px rgba(125, 255, 149, 0.22);
   background:
     radial-gradient(ellipse 120% 110% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.75) 100%),
@@ -71,3 +71,4 @@ ul li::before { content: "- "; color: var(--ph-dim); }
 footer { display: flex; justify-content: space-between; gap: 1em; padding: 0.4em 1.4em; border-top: 1px dashed var(--ph-dim);
   color: var(--ph-dim); font-size: 0.82em; position: relative; z-index: 1; }
 footer #status::before { content: "STATUS: "; color: var(--amber); }
+ol li:empty { visibility: hidden; }   /* a line still waiting to be typed shows no number yet */

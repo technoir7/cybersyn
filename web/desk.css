@@ -1,15 +1,16 @@
 /* The control desk: worn enamel and gunmetal, stencilled lettering, analogue dials, LED lamps,
    bat toggles and rubber-capped push buttons. Original CSS and inline SVG; no emblems. */
-:root { --desk-h: clamp(58px, 4.4vw + 1.2vh, 74px); }
-body.has-desk #room { height: calc(100vh - var(--desk-h)); }
+:root { --desk-h: clamp(58px, calc(4.4 * var(--vw)) + calc(1.2 * var(--vh)), 74px); }
+body.has-desk #room { height: calc(calc(100 * var(--vh)) - var(--desk-h)); }
 body.has-desk[data-view="map"] #foot { display: none; }
 body.has-desk[data-view="map"] #room { grid-template-rows: 3.85em minmax(0, 1fr); }
-body.has-desk[data-view="plain"] { height: calc(100vh - var(--desk-h)); }
+/* The desk pins to the body's own box (see fit.css), so PLAIN keeps its full height and makes room. */
+body.has-desk[data-view="plain"] { height: var(--app-h); padding-bottom: var(--desk-h); box-sizing: border-box; }
 
 #desk {
   position: fixed; left: 0; right: 0; bottom: 0; height: var(--desk-h); z-index: 40;
-  display: flex; align-items: center; gap: clamp(5px, 0.55vw, 12px); padding: 0 clamp(6px, 0.7vw, 14px);
-  font: 700 clamp(10px, 0.62vw + 0.2vh, 15px)/1 "Stencil", "Stencil Std", "DIN Condensed", Impact, "Arial Narrow", sans-serif;
+  display: flex; align-items: center; gap: clamp(5px, calc(0.55 * var(--vw)), 12px); padding: 0 clamp(6px, calc(0.7 * var(--vw)), 14px);
+  font: 700 clamp(10px, calc(0.62 * var(--vw)) + calc(0.2 * var(--vh)), 15px)/1 "Stencil", "Stencil Std", "DIN Condensed", Impact, "Arial Narrow", sans-serif;
   letter-spacing: 0.12em; color: #d8cfb4; user-select: none;
   background:
     repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 5px),
@@ -54,7 +55,7 @@ body.has-desk[data-view="plain"] { height: calc(100vh - var(--desk-h)); }
 .d-toggle.up i::after { top: 0.1em; }
 .d-toggle span { font-size: 0.78em; }
 
-.d-caps, .d-views { display: flex; align-items: center; gap: clamp(3px, 0.3vw, 7px); min-width: 0; }
+.d-caps, .d-views { display: flex; align-items: center; gap: clamp(3px, calc(0.3 * var(--vw)), 7px); min-width: 0; }
 .d-caps { flex: 1 1 auto; }
 .d-views { flex: none; padding-left: 0.6em; border-left: 2px solid #1a1d1c; }
 .d-cap { min-width: 0; padding: 0.7em 0.55em; border-radius: 0.28em; border: 1px solid #0b0c0b; color: #e9e3d0;

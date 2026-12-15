@@ -1,7 +1,7 @@
 /* The replay overlays and dossiers use warroom.css. This console is sized in
    viewport rows so the field of view stays constant across 16:9 displays. */
 :root {
-  --fs: clamp(11px, 1.55vh, 19px);
+  --fs: clamp(11px, calc(1.55 * var(--vh)), 19px);
   --type: "Menlo", "Courier New", monospace;
   --sodium: #e3ac59;
   --blood: #cf5947;
@@ -23,7 +23,7 @@
   grid-template-rows: 3.85em minmax(0, 1fr) 3em;
 }
 #body {
-  grid-template: minmax(0, 1fr) 7.95em / minmax(0, 1fr) 22vw;
+  grid-template: minmax(0, 1fr) 7.95em / minmax(0, 1fr) calc(22 * var(--vw));
   gap: .42em;
 }
 .metal {
@@ -96,7 +96,7 @@
 #ticker b { font: 800 .94em var(--face); letter-spacing: .13em; padding-right: .85em; border-right: 1px solid #58452f; }
 #ticker b::before { content: ""; display: inline-block; width: .47em; height: .47em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe7b0, #d68a2d 50%, #693918);
   box-shadow: 0 0 0 2px #30271c, 0 0 0 3px #554c40; margin: 0 .6em .1em 0; }
-.time { width: 20vw; height: 100%; display: flex; align-items: center; justify-content: space-around; color: var(--sodium); font: bold 1.37em var(--num); }
+.time { width: calc(20 * var(--vw)); height: 100%; display: flex; align-items: center; justify-content: space-around; color: var(--sodium); font: bold 1.37em var(--num); }
 #daytag:empty::before { content: "DAY 1"; }
 #clock { letter-spacing: .08em; border-left: 1px solid var(--edge); padding-left: 1.25em; }
 #foot { font: bold .9em var(--face); justify-content: space-between; gap: .4em; color: #cccfc8; }
@@ -340,7 +340,7 @@ kbd {
 .sel-text { margin-top: .5em; }
 .close { position: absolute; right: .5em; top: .28em; font-size: 1.65em; }
 #ov-boot:not(.pinned) {
-  pointer-events: none; inset: auto auto 21vh 3vw; padding: 1em; width: 37vw; gap: .5em;
+  pointer-events: none; inset: auto auto calc(21 * var(--vh)) calc(3 * var(--vw)); padding: 1em; width: calc(37 * var(--vw)); gap: .5em;
   align-items: start; text-align: left; border: 1px solid var(--edge); font-size: .74em;
 }
 #ov-boot:not(.pinned) :is(.plate,.boot-figure,.boot-motto,#boot-hint) { display: none; }
