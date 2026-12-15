@@ -36,7 +36,7 @@ Agentic AI Hackathon 2.0, San Francisco, 15 Dec. This file is the spec. The code
 - **Spanish text:** the maker's plate "SISTEMA CYBERSYN · FABRICADO EN LA REPÚBLICA AUTÓNOMA DE CHILE · SANTIAGO 1972"; the motto "EL PLAN NO SE EQUIVOCA"; optional "TODO ESTÁ PREVISTO" for the hardening act.
 - **No real** flags, emblems, leaders, political symbols or borrowed text from novels or games.
 - **The org follows Beer's Viable System Model:**
-  - the departments are System 1: State Bank, Foreign Trade Office, Bureau of Industry, Petitions Office, Directorate of Prices, State Broadcasting;
+  - the departments are System 1, each a ministry with an invented name: the Ministry of Sound Money (the State Bank), External Trade, Production, Grievances (petitions), Correct Prices and Approved Information (broadcasting). The map also labels the Ministry of Oversight (Systems 2, 3\* and 4) and the Ministry of Memory (the Archive). None is taken from a novel;
   - the Coordination Desk is System 2;
   - the Deputy Director is System 3, and the Audit desk is 3\*;
   - Counter-Intelligence is System 4;

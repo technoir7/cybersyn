@@ -8,15 +8,15 @@ window.isoDistrict = function ({
 
   // A block is 230 units on either axis. Streets bisect adjacent blocks.
   const blocks = {
-    control: [-230, -230, 'CONTROL HOUSE'],
-    state_bank: [-230, 0, 'STATE BANK'],
+    control: [-230, -230, 'MINISTRY OF OVERSIGHT'],
+    state_bank: [-230, 0, 'MINISTRY OF SOUND MONEY'],
     chairman: [0, -230, "CHAIRMAN’S TOWER"],
-    broadcasting: [-230, 230, 'STATE BROADCASTING'],
-    archive: [0, 0, 'THE ARCHIVE'],
-    foreign_trade: [230, -230, 'FOREIGN TRADE'],
-    petitions: [0, 230, 'PETITIONS OFFICE'],
-    industry: [230, 0, 'BUREAU OF SUPPLY'],
-    prices: [230, 230, 'DIRECTORATE OF PRICES'],
+    broadcasting: [-230, 230, 'MINISTRY OF APPROVED INFORMATION'],
+    archive: [0, 0, 'MINISTRY OF MEMORY'],
+    foreign_trade: [230, -230, 'MINISTRY OF EXTERNAL TRADE'],
+    petitions: [0, 230, 'MINISTRY OF GRIEVANCES'],
+    industry: [230, 0, 'MINISTRY OF PRODUCTION'],
+    prices: [230, 230, 'MINISTRY OF CORRECT PRICES'],
   };
   const project = (u, v, z = 0) => ({ x: u - v, y: (u + v) / 2 - z });
   const world = (u, v, z = 0) => ({ u, v, x: 600 + u - v, y: 341 + (u + v) / 2 - z });
@@ -267,7 +267,7 @@ window.isoDistrict = function ({
     }
     block(g, 0, 49, 143, 21, 14, 61, stone);
     plaster(front(g, 60), 142, -75, -61, 26);
-    text(front(g, 60), 0, -64, 'STATE BANK', 11, '#d2c6a3');
+    text(front(g, 60), 0, -64, 'SOUND MONEY', 11, '#d2c6a3');
     roof(g, 144, 115, 75);
     railing(g, -67, 57, 81, 60);
     aerial(g, -51, -32, 81);

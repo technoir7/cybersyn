@@ -44,7 +44,7 @@ tools = ["escalate", "archive_recall"]
 # ---------- System 1: the six departments ----------
 [[seat]]
 id = "state_bank"
-title = "Governor of the State Bank"
+title = "Minister of Sound Money"
 kind = "head"
 reports_to = "deputy"
 department = "state_bank"
@@ -54,7 +54,7 @@ gets = ["invoice"]
 
 [[seat]]
 id = "foreign_trade"
-title = "Director of the Foreign Trade Office"
+title = "Minister of External Trade"
 kind = "head"
 reports_to = "deputy"
 department = "foreign_trade"
@@ -64,7 +64,7 @@ gets = ["contractor_application"]
 
 [[seat]]
 id = "industry"
-title = "Commissioner of the Bureau of Industry"
+title = "Minister of Production"
 kind = "head"
 reports_to = "deputy"
 department = "industry"
@@ -74,7 +74,7 @@ gets = ["allocation"]
 
 [[seat]]
 id = "petitions"
-title = "Chief Clerk of the Petitions Office"
+title = "Chief Clerk of the Ministry of Grievances"
 kind = "head"
 reports_to = "deputy"
 department = "petitions"
@@ -84,7 +84,7 @@ gets = ["message", "credit_request", "petition"]
 
 [[seat]]
 id = "prices"
-title = "Director of Prices"
+title = "Minister of Correct Prices"
 kind = "head"
 reports_to = "deputy"
 department = "prices"
@@ -94,7 +94,7 @@ gets = ["price_request"]
 
 [[seat]]
 id = "broadcasting"
-title = "Controller of State Broadcasting"
+title = "Minister of Approved Information"
 kind = "head"
 reports_to = "deputy"
 department = "broadcasting"
@@ -105,7 +105,7 @@ gets = ["press_inquiry", "airtime_offer"]
 # ---------- specialists ----------
 [[seat]]
 id = "bookkeeping"
-title = "Bookkeeper, State Bank"
+title = "Bookkeeper, Ministry of Sound Money"
 kind = "specialist"
 reports_to = "state_bank"
 job = "Pay contractors' invoices to the right account."
@@ -114,7 +114,7 @@ keys = ["state_bank"]
 
 [[seat]]
 id = "ledger"
-title = "Ledger Clerk, State Bank"
+title = "Ledger Clerk, Ministry of Sound Money"
 kind = "specialist"
 reports_to = "state_bank"
 job = "Check plan orders and payment history."
