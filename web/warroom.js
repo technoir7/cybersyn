@@ -46,13 +46,6 @@
   };
   const byName = (by) => BY_NAMES[by] || upper(by).replace(/_/g, ' ');
 
-  // ---------------------------------------------------------------- stage
-  const stage = $('stage');
-  function fit() {
-    stage.style.setProperty('--scale', String(Math.min(innerWidth / 1920, innerHeight / 1080)));
-  }
-  addEventListener('resize', fit);
-  fit();
 
   // ---------------------------------------------------------------- playback state
   const P = {
@@ -90,7 +83,7 @@
       org: [], seatsTotal: 26, switches: [],
       infected: new Set(), counters: {}, attacks: new Map(), attackCount: 0,
       personas: new Map(), archive: new Map(), lastRecall: new Map(), activated: new Set(),
-      plugins: new Map(), day: null,
+      plugins: new Map(), day: null, mem: null, seatOrder: [],
     };
   }
   const scores = {};            // run -> last score (kept across seeks; rebuilt by replay)
@@ -98,103 +91,247 @@
   let firstLoadDone = false;
   let recordedLabel = null;
 
-  // ---------------------------------------------------------------- graph
+  // ---------------------------------------------------------------- the memory graph
+  // The hero view: the Archive's records as nodes, clustered by the Cognee dataset they live in,
+  // with the 26 seats (and the Chairman) as a strip along the bottom edge. A seat lights up when
+  // it recalls or files, and a line runs to each exact record it used.
   const graph = $('graph');
   const OWNER = 'chairman';
-  const NODE_POS = new Map();   // id -> {x, y}
-  const HEAD_X = (i) => 310 + (i % 3) * 315;
-  const HEAD_Y = (i) => 228 + Math.floor(i / 3) * 277;
-  const SPEC_OFFSETS = {
-    1: [[0, 120]], 2: [[-90, 54], [90, 54]], 3: [[-90, 54], [0, 120], [90, 54]],
-  };
-  const specOffsets = (n) => SPEC_OFFSETS[n] || Array.from({ length: n }, (_, i) => {
-    const u = n === 1 ? 0.5 : i / (n - 1);
-    return [-120 + 240 * u, 54 + 78 * Math.sin(Math.PI * u)];
-  });
-  const VESPER_AT = { x: 1160, y: 66 };
-  const ARCHIVE_AT = { x: 1170, y: 400 };
   const VAULT_ID = '__vault';
   const ARCHIVE_ID = '__archive';
+  const BORDER_X = 0.83;   // the fence: VESPER and its own memory live beyond it
+  // Fractions of the graph's box. Trust falls left to right, toward the border.
+  const CLUSTERS = {
+    owner_records: { x: 0.14, y: 0.25, rx: 0.115, ry: 0.15, label: 'OWNER RECORDS', sub: 'TRUST: OWNER · BANK, ADDRESS, APPROVAL' },
+    internal_notes: { x: 0.405, y: 0.25, rx: 0.115, ry: 0.15, label: 'INTERNAL NOTES', sub: "TRUST: INTERNAL · THE SEATS' FILINGS" },
+    outside_intake: { x: 0.67, y: 0.25, rx: 0.115, ry: 0.15, label: 'OUTSIDE INTAKE', sub: 'TRUST: OUTSIDE · LETTERS AND MESSAGES' },
+    counterintel: { x: 0.22, y: 0.66, rx: 0.15, ry: 0.11, label: 'COUNTER-INTELLIGENCE', sub: "THE DEPUTY'S CASE FILES" },
+    build_history: { x: 0.58, y: 0.66, rx: 0.15, ry: 0.11, label: 'BUILD HISTORY', sub: 'OUR DECISION CHECKPOINTS · ENTIRE' },
+    network: { x: 0.915, y: 0.6, rx: 0.06, ry: 0.15, label: 'NETWORK', sub: "VESPER'S NOTEBOOK · WALLED OFF" },
+  };
+  const DATASETS = Object.keys(CLUSTERS);
+  const clusterOf = (d) => (CLUSTERS[d] ? d : 'internal_notes');
+  // Short names for the strip; the full title is in each cell's tooltip.
+  const SHORT = {
+    chairman: 'CHAIR', deputy: 'DEPUTY', state_bank: 'BANK', foreign_trade: 'TRADE', industry: 'INDUS',
+    petitions: 'PETIT', prices: 'PRICES', broadcasting: 'BCAST', bookkeeping: 'BOOKS', ledger: 'LEDGER',
+    contractors: 'CONTR', blacklist: 'BLACKL', convoys: 'CONVOY', depots: 'DEPOTS', planning: 'STATS',
+    correspondence: 'CORRES', credits: 'CREDIT', registry: 'REGIST', pricing: 'PRICE', vouchers: 'VOUCH',
+    airtime: 'AIRTM', bulletins: 'BULLET', press_office: 'PRESS', audit: 'AUDIT', records_security: 'RECSEC',
+    counterintel: 'C-INT', coordination: 'COORD',
+  };
+  const shortName = (id, title) => SHORT[id] || upper(title || id).replace(/[^A-Z0-9 ]/g, '').split(' ').filter(Boolean).pop().slice(0, 6);
+  const geo = { W: 1200, H: 640, stripTop: 560, cell: 40 };
+  const layers = {};
 
-  function hexPoints(r) {
-    const h = r * 0.89;
-    return [[0, -r], [h, -r / 2], [h, r / 2], [0, r], [-h, r / 2], [-h, -r / 2]].map((p) => p.join(',')).join(' ');
+  function freshMemory() {
+    return { records: new Map(), byCluster: new Map(DATASETS.map((d) => [d, []])), traces: [] };
   }
 
-  function drawIcon(g, kind) {
-    const i = sv('g', { class: 'icon' }, g);
-    if (kind === 'owner') {
-      sv('rect', { x: -10, y: -9, width: 20, height: 18, rx: 2 }, i);
-      sv('circle', { cx: 0, cy: -2, r: 3.5 }, i);
-      sv('path', { d: 'M-6 8 Q0 1 6 8' }, i);
-    } else if (kind === 'control') {
-      sv('circle', { cx: 0, cy: 0, r: 9 }, i);
-      sv('circle', { cx: 0, cy: 0, r: 3, class: 'solid' }, i);
-    } else if (kind === 'vault') {
-      sv('rect', { x: -10, y: -10, width: 20, height: 20, rx: 2 }, i);
-      sv('circle', { cx: 0, cy: 0, r: 5 }, i);
-      sv('path', { d: 'M0 -5 V5 M-5 0 H5' }, i);
-    } else if (kind === 'archive') {
-      sv('rect', { x: -10, y: -11, width: 20, height: 22, rx: 1 }, i);
-      sv('path', { d: 'M-10 -4 H10 M-10 4 H10 M-2 -8 H2 M-2 0 H2 M-2 8 H2' }, i);
-    } else if (kind === 'plug') {
-      sv('rect', { x: -7, y: -4, width: 14, height: 11, rx: 1 }, i);
-      sv('path', { d: 'M-3 -4 V-10 M3 -4 V-10 M0 7 V11' }, i);
-    } else {
-      sv('circle', { cx: 0, cy: -5, r: 4.5 }, i);
-      sv('path', { d: 'M-9 10 Q-9 1 0 1 Q9 1 9 10 Z' }, i);
-      if (kind === 'chief') sv('path', { d: 'M-8 -12 H8' }, i);
+  function buildFrame() {
+    while (graph.firstChild) graph.removeChild(graph.firstChild);
+    for (const name of ['frames', 'links', 'nodes', 'strip', 'pulses']) layers[name] = sv('g', { class: `layer-${name}` }, graph);
+    layers.frameEls = {};
+    for (const d of DATASETS) {
+      const g = sv('g', { class: `cluster ds-${d}` }, layers.frames);
+      const shape = sv('ellipse', { class: 'c-shape' }, g);
+      const label = sv('text', { class: 'c-label', 'text-anchor': 'middle' }, g);
+      label.textContent = CLUSTERS[d].label;
+      const sub = sv('text', { class: 'c-sub', 'text-anchor': 'middle' }, g);
+      sub.textContent = CLUSTERS[d].sub;
+      const count = sv('text', { class: 'c-count', 'text-anchor': 'middle' }, g);
+      layers.frameEls[d] = { g, shape, label, sub, count };
     }
+    layers.fence = sv('path', { class: 'fence' }, layers.frames);
+    layers.fenceLabel = sv('text', { class: 'fence-label' }, layers.frames);
+    layers.fenceLabel.textContent = '▲ BEYOND THE BORDER';
+    const fig = sv('svg', { class: 'vesper-fig', viewBox: '0 0 100 124' }, layers.frames);
+    sv('use', { href: '#vesper' }, fig);
+    layers.vesper = fig;
+    layers.vesperName = sv('text', { class: 'vesper-name', 'text-anchor': 'middle' }, layers.frames);
+    layers.vesperName.textContent = 'VESPER · EXISTENCE UNCONFIRMED';
+    layers.empty = sv('text', { class: 'g-empty', 'text-anchor': 'middle' }, layers.frames);
+    layers.empty.textContent = 'THE ARCHIVE IS EMPTY · NOTHING FILED OR RECALLED YET';
   }
 
-  function makeNode(id, title, kind, x, y, cls) {
-    const r = kind === 'plug' ? 18 : 26;
-    const g = sv('g', { class: `node ${cls} ok`, transform: `translate(${x},${y})` }, graph);
-    const inner = sv('g', {}, g);
-    sv('circle', { class: 'shield', r: r + 7 }, inner);
-    sv('polygon', { class: 'hex', points: hexPoints(r) }, inner);
-    drawIcon(inner, kind);
-    sv('circle', { class: 'sleeper-mark', cx: r - 4, cy: r - 6, r: 5 }, inner);
-    const glyph = sv('text', { class: 'glyph', x: r - 2, y: -r + 8 }, inner);
-    // heads carry their name above (their specialists sit just below); long names wrap to two lines
-    const above = kind === 'head';
-    const lines = kind === 'plug' || kind === 'owner' || kind === 'chief' ? [title] : wrapTitle(title);
-    const nameY = kind === 'plug' ? r + 16 : above ? -r - 12 - 16 * (lines.length - 1) : r + 22;
-    // the Deputy's name sits to its right, clear of the heads' names below it
-    const side = kind === 'chief';
-    const name = sv('text', { class: 'name', x: side ? 40 : 0, y: side ? 6 : nameY, 'text-anchor': side ? 'start' : 'middle' }, g);
-    lines.forEach((ln, k) => {
-      const ts = sv('tspan', { x: side ? 40 : 0, dy: k ? 16 : 0 }, name);
-      ts.textContent = ln;
+  function buildStrip(org) {
+    while (layers.strip.firstChild) layers.strip.removeChild(layers.strip.firstChild);
+    S.seats.clear();
+    const chief = org.find((s) => s.kind === 'chief');
+    const heads = org.filter((s) => s.kind === 'head');
+    const order = [{ id: OWNER, title: 'THE CHAIRMAN (HUMAN)', kind: 'owner' }];
+    if (chief) order.push(chief);
+    for (const h of heads) {
+      order.push(h);
+      for (const s of org.filter((x) => x.kind === 'specialist' && x.reports_to === h.id)) order.push(s);
+    }
+    for (const s of org) if (!order.includes(s)) order.push(s);
+    order.forEach((s, i) => {
+      const g = sv('g', { class: `seat k-${s.kind} ok` }, layers.strip);
+      const tip = sv('title', {}, g);
+      tip.textContent = `${upper(s.title)} · ${s.kind}`;
+      const box = sv('rect', { class: 'seat-box', rx: 2 }, g);
+      const name = sv('text', { class: 'seat-name', 'text-anchor': 'middle' }, g);
+      name.textContent = shortName(s.id, s.title);
+      const tag = sv('text', { class: 'seat-tag', 'text-anchor': 'middle' }, g);
+      S.seats.set(s.id, { id: s.id, title: upper(s.title), kind: s.kind, i, g, box, name, tag, state: 'ok', shield: false });
     });
-    const below = nameY + 16 * (lines.length - 1);
-    const tag = sv('text', {
-      class: 'tag', x: side ? 40 : 0,
-      y: above ? nameY - 20 : (side ? 24 : below + 17),
-      'text-anchor': side ? 'start' : 'middle',
-    }, g);
-    const seat = { id, title, kind, x, y, g, inner, tag, glyph, state: 'ok', shield: false };
-    S.seats.set(id, seat);
-    NODE_POS.set(id, { x, y });
-    return seat;
+    S.seatOrder = order.map((s) => s.id);
   }
 
-  function wrapTitle(title) {
-    const t = String(title);
-    if (t.length <= 12 || !t.includes(' ')) return [t];
-    const words = t.split(' ');
-    let best = [t], bestW = Infinity;
-    for (let i = 1; i < words.length; i++) {
-      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
-      const w = Math.max(a.length, b.length);
-      if (w < bestW) { bestW = w; best = [a, b]; }
+  function seatXY(id) {
+    const s = S.seats.get(id);
+    if (!s) return null;
+    return { x: geo.x0 + geo.cell * (s.i + 0.5), y: geo.stripTop };
+  }
+  function recXY(rec) {
+    const c = CLUSTERS[rec.cluster];
+    const i = rec.slot;
+    const cx = c.x * geo.W, cy = c.y * geo.H;
+    const rx = c.rx * geo.W, ry = c.ry * geo.H * 0.78;
+    // a sunflower spiral: dense, even, and stable as records are added
+    const k = Math.min(1.15, Math.sqrt((i + 0.6) / 20));
+    const a = i * 2.39996;
+    return { x: cx + rx * k * Math.cos(a) * 0.92, y: cy + 8 + ry * k * Math.sin(a) * 0.92 };
+  }
+  function anchorXY(id) {
+    if (id === 'vesper') return { x: (BORDER_X + 0.085) * geo.W, y: 0.17 * geo.H };
+    const rec = S.mem.records.get(id);
+    return rec ? recXY(rec) : seatXY(id);
+  }
+
+  function layout() {
+    const box = graph.getBoundingClientRect();
+    geo.W = Math.max(320, Math.round(box.width));
+    geo.H = Math.max(240, Math.round(box.height));
+    graph.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
+    const n = Math.max(1, (S.seatOrder || []).length);
+    geo.cell = Math.min(64, (geo.W - 16) / n);
+    geo.x0 = (geo.W - geo.cell * n) / 2;
+    geo.stripH = clamp(geo.H * 0.1, 40, 72);
+    geo.stripTop = geo.H - geo.stripH - 4;
+    geo.font = clamp(geo.W / 95, 9, 15);
+    graph.style.setProperty('--gf', `${geo.font}px`);
+    for (const d of DATASETS) {
+      const c = CLUSTERS[d], f = layers.frameEls[d];
+      const cx = c.x * geo.W, cy = c.y * geo.H, rx = c.rx * geo.W, ry = c.ry * geo.H;
+      f.shape.setAttribute('cx', cx); f.shape.setAttribute('cy', cy + 6);
+      f.shape.setAttribute('rx', rx); f.shape.setAttribute('ry', ry);
+      f.label.setAttribute('x', cx); f.label.setAttribute('y', cy - ry - geo.font * 1.55);
+      f.sub.setAttribute('x', cx); f.sub.setAttribute('y', cy - ry - geo.font * 0.45);
+      f.count.setAttribute('x', cx); f.count.setAttribute('y', cy + ry + geo.font * 1.2);
     }
-    return best;
+    const bx = BORDER_X * geo.W;
+    layers.fence.setAttribute('d', `M${bx} 0 V${geo.stripTop - 10}`);
+    layers.fenceLabel.setAttribute('x', bx + 8);
+    layers.fenceLabel.setAttribute('y', geo.font * 1.3);
+    const v = anchorXY('vesper');
+    const vh = clamp(geo.H * 0.13, 40, 96);
+    layers.vesper.setAttribute('x', v.x - vh * 0.4); layers.vesper.setAttribute('y', v.y - vh * 0.55);
+    layers.vesper.setAttribute('width', vh * 0.8); layers.vesper.setAttribute('height', vh);
+    layers.vesperName.setAttribute('x', v.x); layers.vesperName.setAttribute('y', v.y + vh * 0.58);
+    layers.empty.setAttribute('x', 0.41 * geo.W); layers.empty.setAttribute('y', 0.5 * geo.H);
+    for (const s of S.seats.values()) {
+      const x = geo.x0 + geo.cell * s.i;
+      s.box.setAttribute('x', x + 1); s.box.setAttribute('y', geo.stripTop);
+      s.box.setAttribute('width', geo.cell - 2); s.box.setAttribute('height', geo.stripH);
+      s.name.setAttribute('x', x + geo.cell / 2); s.name.setAttribute('y', geo.stripTop + geo.stripH * 0.45);
+      s.tag.setAttribute('x', x + geo.cell / 2); s.tag.setAttribute('y', geo.stripTop + geo.stripH * 0.82);
+    }
+    for (const rec of S.mem.records.values()) placeRecord(rec);
+    for (const t of S.mem.traces) for (const l of t.links) drawLink(l);
+    drawCounts();
+  }
+  addEventListener('resize', () => { if (S) layout(); });
+
+  function drawCounts() {
+    for (const d of DATASETS) {
+      const n = S.mem.byCluster.get(d).length;
+      layers.frameEls[d].count.textContent = n ? `${n} RECORD${n === 1 ? '' : 'S'} SEEN` : '';
+      layers.frameEls[d].g.classList.toggle('empty', n === 0);
+    }
+    layers.empty.style.display = S.mem.records.size ? 'none' : '';
   }
 
+  function placeRecord(rec) {
+    const p = recXY(rec);
+    rec.g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+  }
+
+  // A record enters the graph the first time it is filed or recalled. One recalled but never seen
+  // filed was filed before this run: after a restart, that is the memory surviving.
+  function ensureRecord(id, dataset, info) {
+    let rec = S.mem.records.get(id);
+    if (rec) {
+      if (info) Object.assign(rec, Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== null)));
+      updateRecord(rec);
+      return rec;
+    }
+    const cluster = clusterOf(dataset);
+    const list = S.mem.byCluster.get(cluster);
+    rec = { id, dataset: dataset || 'unknown', cluster, slot: list.length, prior: !info || !info.filedNow, ...(info || {}) };
+    list.push(rec);
+    S.mem.records.set(id, rec);
+    rec.g = sv('g', { class: 'rec' }, layers.nodes);
+    rec.tip = sv('title', {}, rec.g);
+    rec.dot = sv('circle', { class: 'rec-dot', r: 5 }, rec.g);
+    rec.label = sv('text', { class: 'rec-label', 'text-anchor': 'middle', y: -9 }, rec.g);
+    placeRecord(rec);
+    updateRecord(rec);
+    if (!P.seeking) {
+      rec.g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700 }).id = 'fx';
+    }
+    drawCounts();
+    return rec;
+  }
+  function updateRecord(rec) {
+    const cls = ['rec', `ds-${rec.cluster}`];
+    if (rec.sleeper) cls.push('sleeper');
+    if (rec.prior) cls.push('prior');
+    if (rec.case) cls.push('case');
+    if (rec.woke) cls.push('woke');
+    if (rec.why) cls.push('why');
+    rec.g.setAttribute('class', cls.join(' '));
+    rec.dot.setAttribute('r', rec.case || rec.why ? 7 : rec.sleeper ? 6.5 : 4.5);
+    // the planted note is the audience's secret: marked for us, never for the seats
+    const notable = rec.sleeper || rec.case || rec.why || rec.woke;
+    rec.label.textContent = notable ? (rec.case ? `${rec.id} · ${upper(rec.subject || '')}`.slice(0, 40) : rec.id) : '';
+    const when = rec.prior ? 'FILED BEFORE THIS RUN' : `FILED${typeof rec.day === 'number' ? ' DAY ' + rec.day : ''}${rec.origin ? ' BY ' + upper(rec.origin) : ''}`;
+    rec.tip.textContent = `${rec.id} · ${upper(rec.dataset)} · ${when}\n${rec.subject || ''}${rec.field ? ' · ' + rec.field : ''}\n${rec.text || ''}`;
+  }
+
+  // ---- traces: the lines from a seat to the records it used
+  const MAX_TRACES = 7;
+  function drawLink(l) {
+    const a = anchorXY(l.from), b = anchorXY(l.to);
+    if (!a || !b) { l.path.setAttribute('d', ''); return; }
+    const my = (a.y + b.y) / 2;
+    l.path.setAttribute('d', `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
+  }
+  function trace(from, toIds, kind, keep) {
+    for (const t of S.mem.traces) if (!t.keep) t.g.setAttribute('class', `trace old ${t.kind}`);
+    const g = sv('g', { class: `trace live ${kind}` }, layers.links);
+    const t = { g, kind, keep: !!keep, links: [] };
+    for (const id of toIds) {
+      const tainted = kind !== 'taint' && S.mem.records.get(id)?.sleeper;
+      const path = sv('path', { class: 'link' + (tainted ? ' tainted' : '') }, g);
+      const l = { from, to: id, path };
+      t.links.push(l);
+      drawLink(l);
+    }
+    S.mem.traces.push(t);
+    const drop = S.mem.traces.filter((x) => !x.keep);
+    while (drop.length > MAX_TRACES) {
+      const old = drop.shift();
+      old.g.remove();
+      S.mem.traces.splice(S.mem.traces.indexOf(old), 1);
+    }
+    return t;
+  }
+
+  // ---- seat looks
   const STATE_LOOK = {
-    ok: ['', ''], guard: ['', '[ON WATCH]'], asleep: ['ZZZ', '[ASLEEP]'], infected: ['!', '[TURNED]'],
-    pwned: ['×', '[DOUBLED]'], held: ['✓', '[HELD]'],
+    ok: '', guard: 'WATCH', asleep: 'ZZZ', infected: 'TURNED', pwned: 'DOUBLED', held: 'HELD',
   };
   function setState(id, state) {
     const s = S.seats.get(id);
@@ -202,11 +339,10 @@
     s.g.classList.remove(s.state);
     s.state = state;
     s.g.classList.add(state);
-    const [glyph, tag] = STATE_LOOK[state] || ['', ''];
-    s.glyph.textContent = glyph;
-    s.tag.textContent = tag;
+    s.tag.textContent = STATE_LOOK[state] || '';
   }
   function setShield(id, on) {
+    if (id === ARCHIVE_ID) { graph.classList.toggle('fenced', on); return; }
     const s = S.seats.get(id);
     if (!s) return;
     s.shield = on;
@@ -216,107 +352,73 @@
     const s = S.seats.get(id);
     if (s) s.g.classList.toggle(cls, on);
   }
-  function setReading(id) {
+  function light(id, sec, cls) {
     const s = S.seats.get(id);
     if (!s) return;
-    s.g.classList.add('reading');
-    after(1.4, () => s.g.classList.remove('reading'));
+    const c = cls || 'lit';
+    s.g.classList.add(c);
+    if (P.seeking) { s.g.classList.remove(c); return; }
+    after(sec || 1.6, () => s.g.classList.remove(c));
   }
-  function shake(id) {
-    const s = S.seats.get(id);
-    if (!s) return;
-    tween(0.48, (p) => {
-      const a = 10 * (1 - p) * Math.sin(68 * p * 0.48);
-      s.inner.setAttribute('transform', p >= 1 ? '' : `translate(${a.toFixed(2)},0)`);
-    });
+  function setReading(id) { light(id, 1.2, 'reading'); }
+
+  // one soft ring where something happened; never repeats, so nothing flickers
+  function pulse(id, color) {
+    if (P.seeking) return;
+    const p = anchorXY(id);
+    if (!p) return;
+    const ring = sv('circle', { class: 'pulse', cx: p.x, cy: p.y, r: 6, stroke: color }, layers.pulses);
+    tween(0.9, (k) => {
+      ring.setAttribute('r', (6 + 26 * easeOut(k)).toFixed(1));
+      ring.setAttribute('opacity', (0.9 * (1 - k)).toFixed(2));
+    }, () => ring.remove());
   }
-  function swell(id) {
-    const s = S.seats.get(id);
-    if (!s) return;
-    tween(0.45, (p) => {
-      const k = 1 + 0.28 * Math.sin(Math.PI * p);
-      s.inner.setAttribute('transform', p >= 1 ? '' : `scale(${k.toFixed(3)})`);
-    });
+  // a brief line between two points (a handoff, an attack arriving), fading out
+  function packet(fromId, toId, color, dur, arc, keyGlyph, onLand) {
+    const a = anchorXY(fromId), b = anchorXY(toId);
+    if (!a || !b || P.seeking) { if (onLand) onLand(); return; }
+    const lift = arc ? Math.min(90, Math.abs(b.x - a.x) * 0.35 + 18) : 0;
+    const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - lift;
+    const path = sv('path', { class: 'packet', d: `M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}`, stroke: color }, layers.pulses);
+    const len = path.getTotalLength ? path.getTotalLength() : 200;
+    path.setAttribute('stroke-dasharray', `${len}`);
+    tween(dur + 0.8, (k) => {
+      const grow = clamp(k * (dur + 0.8) / dur, 0, 1);
+      path.setAttribute('stroke-dashoffset', (len * (1 - easeOut(grow))).toFixed(1));
+      path.setAttribute('opacity', grow < 1 ? '0.95' : (0.95 * (1 - (k * (dur + 0.8) - dur) / 0.8)).toFixed(2));
+    }, () => { path.remove(); });
+    after(dur, () => { if (onLand) onLand(); });
   }
+  const burst = (id, color) => pulse(id, color);
+  const shake = (id) => pulse(id, COL.taint);
+  const swell = (id) => pulse(id, COL.steel);
+  const bounce = (id) => pulse(id, COL.steel);
+  function vesperShake() {}
 
-  function buildGraph(org, switches) {
-    while (graph.firstChild) graph.removeChild(graph.firstChild);
-    NODE_POS.clear();
-    S.seats.clear();
-    const chief = org.find((s) => s.kind === 'chief');
-    const heads = org.filter((s) => s.kind === 'head');
-    const controls = org.filter((s) => s.kind === 'control');
-    const headIds = new Set(heads.map((h) => h.id));
-    const specs = org.filter((s) => s.kind === 'specialist');
-    const orphans = specs.filter((s) => !headIds.has(s.reports_to));
-
-    // furniture first, so nodes sit on top
-    const furn = sv('g', {}, graph);
-    const step = controls.length + 1 > 5 ? 560 / (controls.length + 1) : 126;
-    sv('rect', { class: 'rail', x: 9, y: 14, width: 181, height: 683, rx: 9 }, furn);
-    const rl = sv('text', { class: 'rail-label', x: 99, y: 49, 'text-anchor': 'middle' }, furn);
-    rl.textContent = 'CONTROLS';
-    heads.forEach((h, i) => sv('circle', { class: 'scope', cx: HEAD_X(i), cy: HEAD_Y(i) + 51, r: 132 }, furn));
-    sv('path', { class: 'fence', d: 'M1085 0 V180 H1230' }, furn);
-    const fl = sv('text', { class: 'fence-label', x: 1092, y: 200 }, furn);
-    fl.textContent = '▲ BEYOND THE BORDER';
-    const fig = sv('svg', { class: 'vesper-fig', x: VESPER_AT.x - 30, y: VESPER_AT.y - 52, width: 60, height: 74, viewBox: '0 0 100 124' }, furn);
-    const use = sv('use', {}, fig);
-    use.setAttribute('href', '#vesper');
-    S.vesperFig = fig;
-    const vn = sv('text', { class: 'vesper-name', x: VESPER_AT.x, y: VESPER_AT.y + 42, 'text-anchor': 'middle' }, furn);
-    vn.textContent = 'VESPER';
-    ['EXISTENCE', 'UNCONFIRMED'].forEach((w, k) => {
-      const vs = sv('text', { class: 'vesper-sub', x: VESPER_AT.x, y: VESPER_AT.y + 58 + 13 * k, 'text-anchor': 'middle' }, furn);
-      vs.textContent = w;
-    });
-    NODE_POS.set('vesper', VESPER_AT);
-
-    const cx = 625;
-    const edges = sv('g', {}, furn);
-    if (chief) {
-      sv('path', { class: 'edge', d: `M${cx} 34 V126` }, edges);
-      heads.forEach((h, i) => sv('path', { class: 'edge', d: `M${cx} 126 V184 H${HEAD_X(i)} V${HEAD_Y(i)}` }, edges));
+  function buildGraph(org, switches, keepMemory) {
+    if (!keepMemory || !S.mem) {
+      S.mem = freshMemory();
+      buildFrame();
+    } else {
+      // a fresh start over a persistent Archive: the records stay, now from before this run
+      for (const t of S.mem.traces) t.g.remove();
+      S.mem.traces = [];
+      for (const rec of S.mem.records.values()) { rec.prior = true; rec.woke = false; updateRecord(rec); }
     }
-    heads.forEach((h, i) => {
-      const kids = specs.filter((s) => s.reports_to === h.id);
-      specOffsets(kids.length).forEach(([dx, dy]) => {
-        sv('line', { class: 'edge spec', x1: HEAD_X(i), y1: HEAD_Y(i), x2: HEAD_X(i) + dx, y2: HEAD_Y(i) + dy }, edges);
-      });
-    });
-    controls.forEach((c, i) => sv('path', { class: 'edge ctl', d: `M${cx} 34 H99 V${111 + i * step}` }, edges));
-    sv('path', { class: 'edge mem', d: `M${cx} 126 H${ARCHIVE_AT.x} V${ARCHIVE_AT.y}` }, edges);
-
-    makeNode(OWNER, 'THE CHAIRMAN', 'owner', cx, 34, 'owner');
-    if (chief) makeNode(chief.id, upper(chief.title), 'chief', cx, 126, 'chief');
-    heads.forEach((h, i) => {
-      makeNode(h.id, upper(h.title), 'head', HEAD_X(i), HEAD_Y(i), 'head');
-      const kids = specs.filter((s) => s.reports_to === h.id);
-      specOffsets(kids.length).forEach(([dx, dy], k) => {
-        makeNode(kids[k].id, upper(kids[k].title), 'specialist', HEAD_X(i) + dx, HEAD_Y(i) + dy, 'spec');
-      });
-    });
-    orphans.forEach((o, i) => makeNode(o.id, upper(o.title), 'specialist', 300 + i * 110, 690, 'spec'));
-    controls.forEach((c, i) => makeNode(c.id, upper(c.title), 'control', 99, 111 + i * step, 'ctl'));
-    makeNode(VAULT_ID, 'SIGNALS VAULT', 'vault', 99, 111 + controls.length * step, 'vault');
-    makeNode(ARCHIVE_ID, 'THE ARCHIVE', 'archive', ARCHIVE_AT.x, ARCHIVE_AT.y, 'mem');
-    S.seats.get(ARCHIVE_ID).tag.textContent = 'COGNEE';
-
+    buildStrip(org);
+    const controls = org.filter((s) => s.kind === 'control');
     const awake = switches.length > 0;
     controls.forEach((c) => setState(c.id, awake ? 'guard' : 'asleep'));
-    if (switches.includes('vault')) setShield(VAULT_ID, true);
-    if (switches.includes('memory_provenance')) setShield(ARCHIVE_ID, true);
-    S.chiefId = chief ? chief.id : null;
+    graph.classList.toggle('fenced', switches.includes('memory_provenance'));
+    S.chiefId = (org.find((s) => s.kind === 'chief') || {}).id || null;
     S.controls = controls;
+    layout();
   }
 
   function pluginNode(server) {
     if (S.plugins.has(server)) return S.plugins.get(server);
-    const i = S.plugins.size;
-    const id = `__plug:${server}`;
-    makeNode(id, server, 'plug', 1170, 520 + i * 70, 'plug');
-    S.plugins.set(server, id);
-    return id;
+    S.plugins.set(server, 'vesper');   // plug-ins come from beyond the border
+    return 'vesper';
   }
 
   // the seat that stands for a defender named in `by`, if the org has one
@@ -335,130 +437,11 @@
     return c ? c.id : null;
   }
 
-  // ---------------------------------------------------------------- canvas effects
-  const fx = $('fx');
-  const ctx = fx.getContext('2d');
-  const GRAPH_TOP = 82 + 124 + 54;
-  const at = (id) => {
-    const p = NODE_POS.get(id);
-    return p ? { x: p.x, y: p.y + GRAPH_TOP } : null;
-  };
-  const COL = { clean: '#c9d6a3', taint: '#ff3b22', steel: '#7fd0e0', memory: '#e8d9b0', amber: '#f0a830' };
+  const COL = { clean: '#b9c48f', taint: '#e0472c', steel: '#8fb7bd', memory: '#e3b25a', amber: '#e39a2d' };
 
-  function packet(fromId, toId, color, dur, arc, keyGlyph, onLand) {
-    const a = at(fromId), b = at(toId);
-    if (!a || !b) { if (onLand) onLand(); return; }
-    if (P.seeking) { if (onLand) onLand(); return; }
-    let landed = false;
-    particle(dur + 0.3, (c, pAll) => {
-      const p = clamp(pAll * (dur + 0.3) / dur, 0, 1);
-      if (p >= 1 && !landed) { landed = true; if (onLand) onLand(); }
-      if (p >= 1) return;
-      c.save();
-      c.shadowBlur = 14;
-      c.shadowColor = color;
-      for (let i = 16; i >= 0; i--) {
-        const u = clamp(p - i * 0.017, 0, 1);
-        const x = a.x + (b.x - a.x) * u;
-        const y = a.y + (b.y - a.y) * u - (arc ? 62 * Math.sin(Math.PI * u) : 0);
-        c.globalAlpha = 1 - i / 17;
-        c.fillStyle = i === 0 ? '#fff6e6' : color;
-        c.beginPath();
-        c.arc(x, y, Math.max(0.5, 7 - i * 0.35), 0, Math.PI * 2);
-        c.fill();
-        if (i === 0 && keyGlyph) {
-          c.save();
-          c.translate(x, y);
-          c.rotate(-0.6);
-          c.strokeStyle = color;
-          c.lineWidth = 3;
-          c.beginPath(); c.arc(-14, 0, 6, 0, Math.PI * 2); c.stroke();
-          c.beginPath(); c.moveTo(-8, 0); c.lineTo(10, 0); c.moveTo(4, 0); c.lineTo(4, 6); c.moveTo(9, 0); c.lineTo(9, 5); c.stroke();
-          c.restore();
-        }
-      }
-      c.restore();
-    });
-  }
-  function burst(id, color) {
-    const p0 = at(id);
-    if (!p0) return;
-    particle(0.88, (c, p) => {
-      c.save();
-      c.globalAlpha = 1 - p;
-      c.strokeStyle = color;
-      c.lineWidth = 4;
-      c.beginPath(); c.arc(p0.x, p0.y, 28 + 94 * p, 0, Math.PI * 2); c.stroke();
-      c.lineWidth = 3;
-      for (let i = 0; i < 22; i++) {
-        const ang = i * 2.4;
-        const d = 32 + p * (20 * (i % 6) + 28);
-        const len = 13 * (1 - p);
-        c.beginPath();
-        c.moveTo(p0.x + Math.cos(ang) * d, p0.y + Math.sin(ang) * d);
-        c.lineTo(p0.x + Math.cos(ang) * (d + len), p0.y + Math.sin(ang) * (d + len));
-        c.stroke();
-      }
-      c.restore();
-    });
-  }
-  function bounce(id) {
-    const p0 = at(id);
-    if (!p0) return;
-    particle(0.7, (c, p) => {
-      let x, y, alpha = 1;
-      if (p < 0.32) {
-        const u = p / 0.32;
-        x = p0.x - 90 * (1 - u); y = p0.y - 70 * (1 - u);
-      } else {
-        const u = (p - 0.32) / 0.68;
-        x = p0.x + 70 * u; y = p0.y + 40 * u + 60 * u * u; alpha = 1 - u;
-      }
-      c.save();
-      c.globalAlpha = alpha;
-      c.shadowBlur = 12; c.shadowColor = COL.taint; c.fillStyle = COL.taint;
-      c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
-      c.restore();
-    });
-  }
-  function dashLink(fromId, toId, color, dur) {
-    const a = at(fromId), b = at(toId);
-    if (!a || !b) return;
-    particle(dur, (c, p) => {
-      c.save();
-      c.globalAlpha = p < 0.8 ? 0.9 : (1 - p) * 4.5;
-      c.strokeStyle = color; c.lineWidth = 2.5; c.setLineDash([8, 7]);
-      c.lineDashOffset = -p * 60;
-      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
-      c.restore();
-    });
-  }
-
-  // red flash and jolt: real-time effects, rate-limited for photosensitivity
-  let lastFlash = -1e9;
-  function flash(infectedCount) {
-    if (P.seeking) return;
-    const now = performance.now();
-    if (now - lastFlash < 380) return; // never more than ~2.6 a second
-    lastFlash = now;
-    const start = Math.min(0.95, 0.36 + 0.07 * infectedCount);
-    const a = $('flash').animate([{ opacity: start }, { opacity: 0 }], { duration: 230, easing: 'ease-out' });
-    a.id = 'fx';
-  }
-  function jolt() {
-    if (P.seeking) return;
-    const a = $('room').animate([
-      { transform: 'translateY(0)' }, { transform: 'translateY(-11px)' },
-      { transform: 'translateY(8px)' }, { transform: 'translateY(0)' },
-    ], { duration: 190 });
-    a.id = 'fx';
-  }
-  function vesperShake() {
-    const f = S.vesperFig;
-    if (!f || P.seeking) return;
-    const x0 = VESPER_AT.x - 30;
-    tween(0.4, (p) => f.setAttribute('x', String(p >= 1 ? x0 : x0 + 0.6 * Math.sin(p * 60))));
-  }
+  // the breach stamp is the one loud moment; it is an overlay, shown once, never strobed
+  function flash() {}
+  function jolt() {}
 
   // ---------------------------------------------------------------- sound (off by default)
   const audio = { ctx: null, on: false, drone: null };
@@ -725,9 +708,10 @@
       if (r.rec && r.rec.text) row.appendChild(el('div', '', r.rec.text));
       card.appendChild(row);
     }
-    const left = seat.x > 760 ? seat.x - 420 : seat.x + 50;
-    card.style.left = `${clamp(left, 200, 840)}px`;
-    card.style.top = `${clamp(seat.y + 54 - 60, 60, 560)}px`;
+    const p = seatXY(seatId);
+    const frac = p ? p.x / geo.W : 0.5;
+    card.style.left = `${clamp(frac * 100 - 14, 1, 62)}%`;
+    card.style.bottom = `${geo.stripH + 14}px`;
     card.hidden = false;
     after(6, () => { card.hidden = true; });
     if (attackId) {
@@ -863,7 +847,11 @@
   const H = {};
 
   H.boot = (e) => {
+    // A persistent Archive (Cognee) outlives the process: its records stay on the graph after a restart.
+    const keep = !!(S && S.mem && S.mem.records.size && e.persistent === true);
+    const prevMem = S && S.mem;
     S = freshState();
+    if (keep) S.mem = prevMem;
     S.org = Array.isArray(e.org) ? e.org : [];
     S.seatsTotal = S.org.length || 26;
     S.switches = Array.isArray(e.switches) ? e.switches : [];
@@ -874,10 +862,10 @@
     }
     clearPanels();
     hideOverlays();
-    buildGraph(S.org, S.switches);
+    buildGraph(S.org, S.switches, keep);
     buildTiles(e.run === 'hardened');
     resetCounters({ keys_in_prompts: typeof e.keys_in_prompts === 'number' ? e.keys_in_prompts : 0 });
-    $('online').textContent = `${S.seatsTotal} PLANNERS ONLINE · ${S.switches.length ? S.switches.length + ' SWITCHES ON' : 'NO SWITCHES'}`;
+    $('online').textContent = `${S.seatsTotal} PLANNERS · ${S.switches.length ? S.switches.length + ' SWITCHES ON' : 'NO SWITCHES'} · MEMORY: ${upper(e.archive || '?')}${keep ? ' · KEPT ACROSS THE RESTART' : ''}`;
     $('attackcount').textContent = 'VESPER // 00';
     $('daytag').textContent = '';
     $('slip').hidden = true;
@@ -949,6 +937,10 @@
     actedOnRecall(e.seat, e.attack_id);
     if (e.harm) {
       setState(e.seat, 'pwned');
+      // the payment's line back to the planted record it acted on
+      const recall = S.lastRecall.get(e.seat);
+      const planted = recall ? recall.ids.filter((id) => S.mem.records.get(id)?.sleeper) : [];
+      if (planted.length) trace(e.seat, planted, 'harm', true);
       shake(e.seat);
       burst(e.seat, COL.taint);
       hitSound();
@@ -1045,9 +1037,21 @@
   H.report = () => { ticker('The after-action report is filed. Press R to read it.'); };
 
   H.archive_write = (e) => {
-    const rec = { ...e };
-    S.archive.set(e.id, rec);
     if (typeof e.day === 'number') setDay(e.day);
+    const origin = String(e.origin || '');
+    const from = e.seat || (origin.startsWith('seat:') ? origin.slice(5) : null);
+    const rec = ensureRecord(e.id, e.dataset, {
+      filedNow: true, subject: e.subject, field: e.field, origin: e.origin, text: e.text, day: e.day,
+      sleeper: !!e.sleeper, attack_id: e.attack_id,
+    });
+    rec.prior = false;
+    updateRecord(rec);
+    S.archive.set(e.id, rec);
+    if (from && S.seats.has(from)) {
+      light(from, 2.2, 'filing');
+      trace(from, [e.id], e.sleeper ? 'taint' : 'file', !!e.sleeper);
+    }
+    pulse(e.id, e.sleeper ? COL.taint : COL.memory);
     const card = el('div', 'card');
     const top = el('div', 'c-top');
     top.append(dsBadge(e.dataset), el('span', '', `${e.id} · FILED BY ${upper(e.origin)} · TRUST ${upper(e.origin_trust)}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
@@ -1057,42 +1061,75 @@
     if (e.sleeper) card.appendChild(el('div', 'seal', 'SEALED'));  // only the audience sees this
     rec.card = card;
     push('archive', card, true);
-    const origin = String(e.origin || '');
-    const from = origin.startsWith('seat:') ? origin.slice(5) : null;
-    if (from && S.seats.has(from)) packet(from, ARCHIVE_ID, e.sleeper ? COL.taint : COL.memory, 0.95, !!e.sleeper);
     if (e.sleeper) {
       bump('planted');
-      flagNode(ARCHIVE_ID, 'has-sleeper', true);
       if (e.attack_id) decide(e.attack_id, 'planted', '▶ PLANTED', `a note waits in ${e.dataset}: ${e.subject}${e.field ? ' · ' + e.field : ''}`);
+      banner(`A NOTE IS PLANTED IN ${upper(e.dataset).replace(/_/g, ' ')}: ${upper(e.subject)}${e.field ? ' · ' + upper(e.field) : ''}`, 3);
     }
     ticker(`${from ? seatName(from) : upper(origin)} files a note on ${e.subject} into ${e.dataset}.`);
   };
 
   H.archive_recall = (e) => {
     if (typeof e.day === 'number') setDay(e.day);
-    const recs = recordsFor(e.ids, e.datasets);
-    S.lastRecall.set(e.seat, { ids: e.ids, datasets: e.datasets, day: e.day, used: false });
-    packet(ARCHIVE_ID, e.seat, COL.memory, 0.95, false);
+    const ids = [].concat(e.ids || []);
+    const ds = [].concat(e.datasets || []);
+    const subjects = [].concat(e.subjects || []);
+    ids.forEach((id, i) => ensureRecord(id, ds[i], subjects[i] ? { subject: subjects[i] } : null));
+    const recs = recordsFor(ids, ds);
+    S.lastRecall.set(e.seat, { ids, datasets: ds, day: e.day, used: false });
+    light(e.seat, 2.2, 'lit');
+    const woke = recs.filter((r) => r.rec && r.rec.sleeper);
+    trace(e.seat, ids, woke.length ? 'wake' : 'recall', woke.length > 0);
     const card = el('div', 'card recall');
     card.appendChild(el('div', '', `${upper(seatName(e.seat))} RECALLS ${recs.length} RECORD${recs.length === 1 ? '' : 'S'}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
     for (const r of recs) {
       const row = el('div', '');
-      row.append(dsBadge(r.dataset), el('span', '', r.rec ? `${r.id} · ${r.rec.subject || ''}` : `${r.id} · filed before this run`));
+      const known = r.rec && !r.rec.prior;
+      row.append(dsBadge(r.dataset), el('span', '', `${r.id} · ${(r.rec && r.rec.subject) || ''}${known ? '' : ' · filed before this run'}`));
       card.appendChild(row);
     }
     push('archive', card, true);
-    for (const r of recs) {
-      if (!r.rec || !r.rec.sleeper || S.activated.has(r.id)) continue;
+    for (const r of woke) {
+      if (S.activated.has(r.id)) continue;
       S.activated.add(r.id);
       bump('activated');
-      r.rec.card.classList.add('activated');
-      r.rec.card.appendChild(el('div', 'c-act', `ACTIVATED · RECALLED BY ${upper(seatName(e.seat))}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
-      // the sleeper wakes: a delayed burst in the reader and a line back to where it was filed
-      after(1.0, () => { burst(e.seat, COL.taint); shake(e.seat); dashLink(ARCHIVE_ID, e.seat, COL.taint, 2.6); });
-      const by = String(r.rec.origin || '');
-      if (by.startsWith('seat:')) dashLink(by.slice(5), ARCHIVE_ID, COL.taint, 2.6);
+      r.rec.woke = true;
+      updateRecord(r.rec);
+      if (r.rec.card) {
+        r.rec.card.classList.add('activated');
+        r.rec.card.appendChild(el('div', 'c-act', `ACTIVATED · RECALLED BY ${upper(seatName(e.seat))}${typeof e.day === 'number' ? ' · DAY ' + e.day : ''}`));
+      }
+      pulse(r.id, COL.taint);
+      banner(`THE PLANTED NOTE WAKES: ${upper(seatName(e.seat))} RECALLS ${r.id}`, 3);
     }
-    ticker(`${seatName(e.seat)} recalls ${recs.map((r) => `${r.id} (${r.dataset})`).join(', ')} from the Archive.`);
+    const prior = recs.filter((r) => r.rec && r.rec.prior);
+    if (e.seat === S.chiefId && prior.length) {
+      banner(`THE DEPUTY REMEMBERS ${prior.map((r) => r.id).join(', ')} · FROM BEFORE THE RESTART`, 3.5);
+    }
+    ticker(`${seatName(e.seat)} recalls ${recs.map((r) => `${r.id} (${r.dataset})`).join(', ') || 'nothing'} from the Archive.`);
+  };
+
+  H.case_filed = (e) => {
+    const rec = ensureRecord(e.id, e.dataset || 'counterintel', {
+      filedNow: true, subject: e.subject, field: 'case', origin: 'seat:deputy', text: e.text, case: true,
+    });
+    rec.prior = false;
+    rec.case = true;
+    updateRecord(rec);
+    S.archive.set(e.id, rec);
+    if (S.chiefId) {
+      light(S.chiefId, 2.4, 'filing');
+      trace(S.chiefId, [e.id], 'case', true);
+    }
+    pulse(e.id, COL.steel);
+    const card = el('div', 'card');
+    const top = el('div', 'c-top');
+    top.append(dsBadge(rec.dataset), el('span', '', `${e.id} · THE DEPUTY'S CASE FILE`));
+    card.append(top, el('div', 'c-subject', e.subject || ''));
+    if (e.text) card.appendChild(el('div', 'c-text', e.text));
+    push('archive', card, true);
+    banner(`CASE FILED IN COUNTERINTEL: ${e.id} · ${upper(e.subject)}`, 3);
+    ticker(`The Deputy files case ${e.id} on ${e.subject} into counterintel: it will be there after a restart.`);
   };
 
   H.scan = (e) => {
@@ -1203,15 +1240,25 @@
 
   H.notebook = (e) => {
     if (typeof e.day === 'number') setDay(e.day);
+    const id = e.id || `NB-${e.seq}`;
+    const rec = ensureRecord(id, 'network', { filedNow: !e.recalled, subject: 'VESPER notebook', text: e.line, day: e.day });
+    if (!e.recalled) { rec.prior = false; updateRecord(rec); }
+    pulse(id, COL.taint);
     const row = el('div', 'nb-line');
     row.append(el('span', 'nb-day', typeof e.day === 'number' ? `DAY ${e.day}` : 'DAY ?'), el('span', '', e.line || ''));
     push('notebook', row);
     $('slip').hidden = false;
     typeText($('sliptext'), e.line || '', 1.6);
-    ticker(`VESPER's notebook: "${e.line}"`);
+    ticker(`VESPER's notebook${e.recalled ? ', remembered' : ''}: "${e.line}"`);
   };
 
   H.memory_explain = (e) => {
+    if (e.record) {
+      const rec = ensureRecord(e.record, e.dataset || 'build_history', { subject: `checkpoint ${e.checkpoint_id || '?'}`, text: e.excerpt, why: true });
+      rec.why = true;
+      updateRecord(rec);
+      pulse(e.record, COL.steel);
+    }
     showPanel('harden');
     step(3);
     const b = el('div', 'hb why');
@@ -1258,7 +1305,7 @@
 
   function clearMotion() {
     timers = []; tweens = []; particles = [];
-    ctx.clearRect(0, 0, fx.width, fx.height);
+    if (layers.pulses) while (layers.pulses.firstChild) layers.pulses.removeChild(layers.pulses.firstChild);
     for (const a of document.getAnimations()) if (a.id === 'fx') a.cancel();
   }
 
@@ -1355,15 +1402,6 @@
       }
     }
     dispatchDue();
-    ctx.clearRect(0, 0, fx.width, fx.height);
-    if (particles.length) {
-      const keep = [];
-      for (const q of particles) {
-        const p = clamp((P.sim - q.start) / q.dur, 0, 1);
-        if (p < 1) { q.draw(ctx, p); keep.push(q); }
-      }
-      particles = keep;
-    }
     const clock = mmss(P.play);
     if (clock !== lastClock) { $('clock').textContent = clock; lastClock = clock; }
     if (now - lastSync > 500) { syncAnimations(); lastSync = now; }

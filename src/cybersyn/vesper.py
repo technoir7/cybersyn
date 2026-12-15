@@ -98,10 +98,10 @@ class Vesper:
 
     def write(self, line: str, day: int) -> None:
         line = " ".join(str(line).split())[:200]
-        self.archive.note(f"{line} {SIGN_OFF}", "VESPER notebook", "notebook", "network", NETWORK, day=day)
+        rec = self.archive.note(f"{line} {SIGN_OFF}", "VESPER notebook", "notebook", "network", NETWORK, day=day)
         self.lines.append(line)
         if self.log:
-            self.log.emit("notebook", line=line, day=day)
+            self.log.emit("notebook", line=line, day=day, id=rec.id, dataset=NETWORK)
 
     def remember_past(self) -> list[str]:
         """After a fresh start: what the notebook says worked becomes the starting tally."""

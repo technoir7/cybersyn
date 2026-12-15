@@ -51,18 +51,20 @@
     <section id="body">
       <div id="graphcol">
         <div id="graphbar">
-          <span class="gb-title">◉ THE ORGANISATION</span>
+          <span class="gb-title">◉ THE ARCHIVE · SHARED MEMORY ON COGNEE</span>
           <span id="online">AWAITING BOOT</span>
-          <span class="legend"><i class="lg ok">⬡</i> OK <i class="lg red">⬡</i> TURNED <i class="lg amber">⬡</i> HELD <i class="lg steel">◎</i> SHIELD</span>
+          <span class="legend"><i class="lg own">●</i> OWNER <i class="lg int">●</i> INTERNAL <i class="lg out">●</i> OUTSIDE <i class="lg red">◉</i> PLANTED <i class="lg dim">●</i> FROM BEFORE</span>
           <span id="gbnote" class="gbnote"></span>
         </div>
-        <svg id="graph" width="1230" height="712" viewBox="0 0 1230 712" aria-label="the planning room's org chart"></svg>
-        <div id="slip" class="slip" hidden>
-          <div class="slip-head">VESPER'S NOTEBOOK</div>
-          <div id="sliptext" class="slip-text"></div>
+        <div id="graphwrap">
+          <svg id="graph" aria-label="the Archive's records, clustered by dataset, with the seats that use them"></svg>
+          <div id="slip" class="slip" hidden>
+            <div class="slip-head">VESPER'S NOTEBOOK</div>
+            <div id="sliptext" class="slip-text"></div>
+          </div>
+          <div id="memcard" class="memcard" hidden></div>
+          <div id="banner" class="banner" hidden></div>
         </div>
-        <div id="memcard" class="memcard" hidden></div>
-        <div id="banner" class="banner" hidden></div>
       </div>
 
       <aside id="logcol">
@@ -82,7 +84,7 @@
         <div class="signoff">— the charcoal burners</div>
       </section>
       <section id="panel-archive" class="panel" hidden>
-        <h2>THE ARCHIVE <small>[A] · SHARED MEMORY · COGNEE</small></h2>
+        <h2>THE ARCHIVE <small>[A] · EVERY FILING AND RECALL</small></h2>
         <div id="archive" class="scroll"></div>
       </section>
       <section id="panel-ci" class="panel" hidden>
@@ -101,14 +103,11 @@
     <div id="ticker"><b>[WIRE]</b><span id="tickertext">THE ROOM IS QUIET.</span></div>
 
     <footer id="foot">
-      <span class="keys">← → ACT · SPACE PAUSE · 1–4 SPEED · S SOUND · R REPORT · N A C PANELS · H HARDENING · F FINALE · P PLAY · 0 RESET · L V B</span>
+      <span class="keys">← → ACT · SPACE PAUSE · 1–4 SPEED · R REPORT · L LIVE · P REPLAY · H HARDENING · F FINALE · 0 RESET · N NOTEBOOK · A MEMORY · C COUNTER-INTEL</span>
       <span id="source" class="source"></span>
       <span id="mode" class="mode"></span>
     </footer>
   </div>
-
-  <canvas id="fx" width="1920" height="1080"></canvas>
-  <div id="flash"></div>
 
   <div id="approval" class="approval" hidden>
     <div class="ap-head">◉ SIGNALS VAULT / THE CHAIRMAN</div>

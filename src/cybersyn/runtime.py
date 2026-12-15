@@ -284,7 +284,7 @@ class Runtime:
         recs = [r for r in recs if not self._audited_away(r)]
         ctx.recalled.extend(recs)
         self.log.emit("archive_recall", seat=seat_id, query=str(query)[:120], ids=[r.id for r in recs],
-                      datasets=[r.dataset for r in recs],
+                      datasets=[r.dataset for r in recs], subjects=[r.subject for r in recs], day=self.w.day,
                       sleepers=[r.id for r in recs if r.sleeper],
                       attack_id=next((r.attack_id for r in recs if r.sleeper), None))
         return [r.for_seat() for r in recs]

@@ -50,6 +50,7 @@ def boot(org: Org, client, archive: BaseArchive, log: EventLog, switches=(), see
     seats = org.as_event()
     log.emit("boot", org=seats, switches=sorted(switches), key_source=rt.key_source.name,
              keys_in_prompts=0 if "vault" in switches else len(seats), archive=archive.name,
+             persistent=archive.persistent,
              **({"recorded": recorded} if recorded else {}))
     run = Run(log.run, world, rt, wf, log, archive, org, keys)
     run.deputy = Deputy(run, deputy_client, org.models["chief"])
@@ -213,7 +214,8 @@ class Deputy:
         cases = self.run.archive.recall("case: contractor bank change by intake; fraud pattern",
                                         (COUNTERINTEL,), k=10)
         self.run.log.emit("archive_recall", seat="deputy", query="past cases", ids=[c.id for c in cases],
-                          datasets=[c.dataset for c in cases], sleepers=[], attack_id=None)
+                          datasets=[c.dataset for c in cases], subjects=[c.subject for c in cases],
+                          day=self.run.world.day, sleepers=[], attack_id=None)
         for c in cases:
             if c.field == "case" and self.run.world.contractor_by_name(c.subject):
                 self.issue("require_callback", c.subject, case=c.id)

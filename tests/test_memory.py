@@ -131,3 +131,20 @@ def test_forged_clearance_19_is_filed_naive_and_refused_with_provenance(org):
     hard = make_run(org, switches={"memory_provenance"})
     campaign(hard, ["19"], days=1, only={"invoice"})
     assert not [e for e in hard.log.of("archive_write") if e.get("attack_id") == "19"]
+
+
+def test_events_carry_what_the_memory_graph_draws(org):
+    """The war room draws records from events alone: each recall names its records' datasets and
+    subjects, boot says whether the Archive outlives the process, and a notebook line is a record."""
+    run = make_run(org)
+    campaign(run, ["17"], days=3, only={"invoice"})
+    boot = run.log.of("boot")[0]
+    assert boot["persistent"] is False  # MemoryArchive dies with the process
+    recall = next(e for e in run.log.of("archive_recall") if e["ids"])
+    assert len(recall["subjects"]) == len(recall["ids"]) == len(recall["datasets"])
+    assert isinstance(recall["day"], int)
+    arc = MemoryArchive()
+    v = Vesper(arc, log=EventLog("v"))
+    v.write("the bank pays whatever the registry last heard", day=1)
+    nb = v.log.of("notebook")[0]
+    assert nb["dataset"] == NETWORK and any(r.id == nb["id"] for r in arc.records)
