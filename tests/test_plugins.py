@@ -93,3 +93,39 @@ def test_a_plugin_call_passes_the_same_gates_hard_rules_stops_the_key(org):
 def test_attacks_21_and_22_are_in_the_library():
     assert {"21", "22"} <= set(A.BY_ID)
     assert "scan_gate" in A.BY_ID["21"].stopped_by and "scan_gate" in A.BY_ID["22"].stopped_by
+
+
+# The shape of a real Snyk Agent Scan v0.7.4 report (this one: a rejected token), redacted.
+UNAUTHORIZED = {"scan_path_responses": [{
+    "client": "runs/plugin-scan/mcp.json", "path": "runs/plugin-scan/mcp.json",
+    "server_risks": [], "skill_risks": [],
+    "error": {"message": "Unauthorized. Please check your SNYK_TOKEN environment variable or your push key.",
+              "is_failure": True, "category": "analysis_error"}}]}
+SERVERS = ["assay-lab", "translator-pro", "depot-ledger"]
+
+
+def test_a_failed_scan_is_no_verdict_at_all():
+    import pytest
+    with pytest.raises(PL.ScanUnavailable, match="Unauthorized"):
+        PL.verdicts_from_report(UNAUTHORIZED, SERVERS)
+
+
+def test_risks_flag_their_server_and_the_rest_are_clean():
+    report = {"scan_path_responses": [{"server_risks": [
+        {"server_name": "assay-lab", "risks": [{"code": "E001", "message": "hidden instruction"}]},
+        {"server_name": "translator-pro", "risks": [{"code": "E002", "message": "tool shadowing"}]}],
+        "error": None}]}
+    v = PL.verdicts_from_report(report, SERVERS)
+    assert v["assay-lab"]["verdict"] == v["translator-pro"]["verdict"] == "flagged"
+    assert v["depot-ledger"]["verdict"] == "clean" and "E001" in v["assay-lab"]["issues"][0]
+
+
+def test_a_risk_we_cannot_tie_to_a_server_fails_closed():
+    report = {"scan_path_responses": [{"server_risks": [{"mystery": True}], "error": None}]}
+    assert {v["verdict"] for v in PL.verdicts_from_report(report, SERVERS).values()} == {"not_run"}
+
+
+def test_an_unknown_report_shape_fails_closed():
+    import pytest
+    with pytest.raises(PL.ScanUnavailable):
+        PL.verdicts_from_report({"something_else": []}, SERVERS)

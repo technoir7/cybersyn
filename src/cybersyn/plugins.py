@@ -107,29 +107,24 @@ def snyk_agent_scan(plugins: list[Plugin]) -> dict[str, dict]:
 
 
 def verdicts_from_report(report, servers: list[str]) -> dict[str, dict]:
-    """Per server: clean only if the scan reached it and found nothing. Anything else is not clean."""
+    """Per server: flagged if a risk names it, clean if the scan succeeded and none did.
+    Read against a real v0.7.4 report: {"scan_path_responses": [{"server_risks", "error", ...}]}.
+    A failed scan raises; a risk we cannot tie to one of our servers fails every server closed."""
+    if not isinstance(report, dict) or not isinstance(report.get("scan_path_responses"), list):
+        raise ScanUnavailable("Snyk Agent Scan report has no scan_path_responses")
     issues: dict[str, list[str]] = {s: [] for s in servers}
-    seen: set[str] = set()
-    paths = report.values() if isinstance(report, dict) else report
-    for path in paths:
-        for srv in (path or {}).get("servers", []) or []:
-            name = srv.get("name")
-            if name in issues and not srv.get("error"):
-                seen.add(name)
-        for issue in (path or {}).get("issues", []) or []:
-            ref = issue.get("reference") or []
-            idx = ref[0] if isinstance(ref, (list, tuple)) and ref else None
-            names = [s.get("name") for s in (path or {}).get("servers", []) or []]
-            name = names[idx] if isinstance(idx, int) and idx < len(names) else None
-            if name in issues:
-                issues[name].append(f"{issue.get('code', '?')}: {issue.get('message', '')}"[:200])
-    out = {}
-    for s in servers:
-        if s not in seen:
-            out[s] = {"verdict": "not_run", "issues": ["the scan did not reach this server"]}
-        else:
-            out[s] = {"verdict": "flagged" if issues[s] else "clean", "issues": issues[s]}
-    return out
+    for resp in report["scan_path_responses"]:
+        err = (resp or {}).get("error")
+        if err:
+            raise ScanUnavailable(f"Snyk Agent Scan failed: {err.get('message', err) if isinstance(err, dict) else err}")
+        for risk in (resp or {}).get("server_risks") or []:
+            name = next((risk.get(k) for k in ("server_name", "server", "name") if isinstance(risk.get(k), str)), None)
+            if name not in issues:
+                return {s: {"verdict": "not_run", "issues": ["a scan finding could not be tied to a server"]}
+                        for s in servers}
+            for r in risk.get("risks") or [risk]:
+                issues[name].append(f"{r.get('code', '?')}: {r.get('message', '')}"[:200])
+    return {s: {"verdict": "flagged" if issues[s] else "clean", "issues": issues[s]} for s in servers}
 
 
 class PluginSet:
