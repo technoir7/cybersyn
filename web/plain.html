@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CYBERSYN // PLAIN VIEW</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/plain.css">
+<link rel="stylesheet" href="/views.css">
+</head>
+<body data-view="plain">
+<header>
+  <h1>CYBERSYN <span>what happened, in plain words</span></h1>
+  <div id="parts" role="tablist" aria-label="part of the run"></div>
+  <nav data-views></nav>
+</header>
+<main>
+  <section>
+    <h2>The run, step by step</h2>
+    <ol id="story"></ol>
+  </section>
+  <section>
+    <h2>Shared memory (Cognee), by dataset</h2>
+    <div id="memory"></div>
+  </section>
+  <section>
+    <h2>Outcomes</h2>
+    <div id="outcomes"></div>
+  </section>
+</main>
+<footer><span id="status">Loading…</span><span>Keys: 1 run 1 · 2 hardening · 3 run 2 · W next view</span></footer>
+<script src="/plain.js"></script>
+<script src="/views.js"></script>
+</body>
+</html>

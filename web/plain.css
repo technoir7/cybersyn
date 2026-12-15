@@ -1,0 +1,30 @@
+/* PLAIN view: unthemed and readable. Large text, plain colours, no effects. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #fbfaf7; color: #1b1b1b;
+  font: clamp(15px, 0.55vw + 0.6vh, 19px)/1.45 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+header { display: flex; align-items: center; gap: 1.2em; padding: 0.6em 1.2em; border-bottom: 2px solid #1b1b1b; }
+h1 { margin: 0; font-size: 1.3em; letter-spacing: 0.04em; }
+h1 span { font-weight: normal; color: #555; font-size: 0.75em; letter-spacing: 0; margin-left: 0.4em; }
+#parts { display: flex; gap: 0.4em; margin-left: auto; }
+#parts button { font: inherit; font-size: 0.85em; padding: 0.35em 0.8em; border: 2px solid #1b1b1b; background: #fff; color: #1b1b1b; cursor: pointer; }
+#parts button.on { background: #1b1b1b; color: #fff; }
+#parts button:disabled { opacity: 0.35; cursor: default; }
+.views a.on { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
+main { display: grid; grid-template-columns: 1.25fr 1fr 1fr; min-height: 0; }
+main section { min-height: 0; overflow-y: auto; padding: 0.6em 1.2em 1.2em; border-right: 1px solid #d6d3cc; }
+main section:last-child { border-right: 0; }
+h2 { font-size: 1.05em; margin: 0.2em 0 0.6em; }
+h3 { font-size: 0.95em; margin: 1em 0 0.3em; }
+h3 small { font-weight: normal; color: #666; font-size: 0.85em; }
+ol { margin: 0; padding-left: 2.2em; }
+ol li { margin: 0 0 0.45em; }
+ul { margin: 0; padding-left: 1.1em; }
+ul li { margin: 0 0 0.35em; }
+.meta { display: block; color: #555; font-size: 0.88em; }
+.bad { color: #a3150b; }
+.good { color: #145c2c; }
+.warn { color: #8a5a00; }
+.empty { color: #777; list-style: none; }
+.lost { font-size: 2em; font-weight: 700; }
+footer { display: flex; justify-content: space-between; gap: 1em; padding: 0.4em 1.2em; border-top: 1px solid #d6d3cc; color: #555; font-size: 0.85em; }
