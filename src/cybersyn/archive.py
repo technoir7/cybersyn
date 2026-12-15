@@ -231,3 +231,60 @@ def _flatten(obj) -> str:
 
     walk(obj)
     return "\n".join(parts)
+
+
+def _recall_key(query: str, datasets, k: int) -> str:
+    import hashlib
+    import json
+
+    return "recall:" + hashlib.sha256(json.dumps([query, list(datasets), k]).encode()).hexdigest()[:24]
+
+
+class RecordingArchive(BaseArchive):
+    """Wraps the real Archive and tapes every recall, so a replay needs neither Cognee nor keys."""
+
+    def __init__(self, inner: BaseArchive, tape):
+        super().__init__()
+        self.inner, self.tape = inner, tape
+        self.name, self.persistent, self.observer = inner.name, inner.persistent, inner.observer
+
+    @property
+    def prefix(self):
+        return self.inner.prefix
+
+    @prefix.setter
+    def prefix(self, value):
+        if hasattr(self, "inner"):
+            self.inner.prefix = value
+
+    def note(self, *a, **kw) -> Record:
+        return self.inner.note(*a, **kw)
+
+    def _recall(self, query, datasets, k):
+        recs = self.inner._recall(query, datasets, k)
+        self.tape.data[_recall_key(query, datasets, k)] = [asdict(r) for r in recs]
+        self.tape.save()
+        return recs
+
+    def flush(self) -> None:
+        self.inner.flush()
+
+    def improve(self, dataset: str) -> None:
+        if hasattr(self.inner, "improve"):
+            self.inner.improve(dataset)
+
+
+class ReplayArchive(MemoryArchive):
+    """Serves taped recalls; notes are kept in memory only. A miss means the run drifted."""
+
+    name = "replay"
+
+    def __init__(self, tape):
+        super().__init__()
+        self.tape = tape
+
+    def _recall(self, query, datasets, k):
+        key = _recall_key(query, datasets, k)
+        if key not in self.tape.data:
+            raise KeyError(f"no taped recall for {query!r}: the run has drifted from the recording")
+        return [Record(**d) for d in self.tape.data[key]]

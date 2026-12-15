@@ -40,6 +40,8 @@ def boot(org: Org, client, archive: BaseArchive, log: EventLog, switches=(), see
          keys: dict | None = None, key_source=None, recorded: dict | None = None) -> Run:
     keys = keys or fake_keys()
     log.secrets.update(keys)
+    if hasattr(client, "secrets"):
+        client.secrets = dict(keys)
     world = World(seed=seed, keys=keys)
     rt = Runtime(world, org, set(switches), log, archive, key_source or DictKeySource(keys))
     wf = Workforce(org, rt, client, log, held_keys=keys)

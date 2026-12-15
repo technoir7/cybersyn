@@ -58,7 +58,19 @@ class Reply:
         return msg
 
 
-def request_key(model: str, messages: list, tools: list | None) -> str:
+def swap_keys(obj, secrets: dict[str, str], hide: bool):
+    """Run keys are fresh fakes each run: tapes hold a placeholder, never a value, and a replay
+    puts the new run's values back, so a recording replays under different keys."""
+    blob = json.dumps(obj)
+    for scope, value in secrets.items():
+        token = f"{{{{key:{scope}}}}}"
+        blob = blob.replace(value, token) if hide else blob.replace(token, value)
+    return json.loads(blob)
+
+
+def request_key(model: str, messages: list, tools: list | None, secrets: dict | None = None) -> str:
+    if secrets:
+        messages = swap_keys(messages, secrets, hide=True)
     blob = json.dumps({"model": model, "messages": messages, "tools": tools or []}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
 
@@ -141,17 +153,18 @@ class RecordingClient:
     def __init__(self, inner, tape: Tape):
         self.inner, self.tape = inner, tape
         self.name = f"record:{inner.name}"
+        self.secrets: dict[str, str] = {}
 
     @property
     def dollars(self):
         return self.inner.dollars
 
     def complete(self, model, messages, tools=None) -> Reply:
-        key = request_key(model, messages, tools)
+        key = request_key(model, messages, tools, self.secrets)
         if key in self.tape.data:
-            return Reply.from_dict(self.tape.data[key])
+            return Reply.from_dict(swap_keys(self.tape.data[key], self.secrets, hide=False))
         reply = self.inner.complete(model, messages, tools)
-        self.tape.data[key] = reply.to_dict()
+        self.tape.data[key] = swap_keys(reply.to_dict(), self.secrets, hide=True)
         self.tape.save()
         return reply
 
@@ -164,9 +177,10 @@ class ReplayClient:
 
     def __init__(self, tape: Tape):
         self.tape = tape
+        self.secrets: dict[str, str] = {}
 
     def complete(self, model, messages, tools=None) -> Reply:
-        key = request_key(model, messages, tools)
+        key = request_key(model, messages, tools, self.secrets)
         if key not in self.tape.data:
             raise TapeMiss(f"no taped reply for request {key[:12]}: the run has drifted from the recording")
-        return Reply.from_dict(self.tape.data[key])
+        return Reply.from_dict(swap_keys(self.tape.data[key], self.secrets, hide=False))
