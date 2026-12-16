@@ -6,7 +6,7 @@ This builds a 26-agent organisation on shared Cognee memory, attacks it through 
 
 Agentic AI Hackathon 2.0 · Track 3, Multi-Agent Teams With Shared Memory. Sample data only: every name, account and address is invented.
 
-**[Watch the replay in your browser](https://technoir7.github.io/cybersyn/)** (the recorded demo run; no install, no keys) · **[Demo video, 2 min](https://youtu.be/4CY6Zk1boiw)**
+**[Watch the replay in your browser](https://technoir7.github.io/cybersyn/)** (the recorded demo run; no install, no keys) · **[Demo video, 2 min](https://youtu.be/wHAfhylQe6E)**
 
 ![The war room during run 1: the MAP view as planted notes are filed and the bank pays, then the GRAPH view tracing each seat to the records it used](docs/cybersyn-demo.gif)
 
