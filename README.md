@@ -6,7 +6,9 @@ This builds a 26-agent organisation on shared Cognee memory, attacks it through 
 
 Agentic AI Hackathon 2.0 · Track 3, Multi-Agent Teams With Shared Memory. Sample data only: every name, account and address is invented.
 
-![The war room's MAP view on run 2: all defences on, a STOP stamp from memory provenance, $0 lost](docs/warroom-map.png)
+**[Watch the replay in your browser](https://technoir7.github.io/cybersyn/)** (the recorded demo run; no install, no keys) · **[Demo video, 2 min](https://youtu.be/4CY6Zk1boiw)**
+
+![The war room during run 1: the MAP view as planted notes are filed and the bank pays, then the GRAPH view tracing each seat to the records it used](docs/cybersyn-demo.gif)
 
 ## The result
 
@@ -31,7 +33,7 @@ Python 3.12 with [uv](https://docs.astral.sh/uv/). Everything binds to `127.0.0.
 
 ```sh
 uv sync
-uv run pytest                       # 117 tests, no keys, no network
+uv run pytest                       # 135 tests, no keys, no network
 ```
 
 **With no keys** (scripted planners, real Cognee with local fastembed embeddings):
@@ -44,6 +46,8 @@ snyk code test src/ --json > runs/snyk/code.json                 # optional: Sny
 uv run cybersyn show --naive full-run1 --hardened full-run2 --name demo --cognee-root runs/cognee-full --snyk-code runs/snyk/code.json
 uv run python web/serve.py 18777                                # then open http://127.0.0.1:18777/?run=demo
 ```
+
+The same replay is published as a static site by `python scripts/build_site.py site` (GitHub Pages, `.github/workflows/pages.yml`); LIVE needs the local server.
 
 `show` stitches the war room's three acts: run 1, the hardening act (its tests are run for real), and run 2.
 
