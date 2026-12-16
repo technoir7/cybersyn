@@ -819,7 +819,7 @@
     body.appendChild(el('div', 'rep-bottom', 'LOADING…'));
     let text, ok;
     try {
-      const r = await fetch(`/report?run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
+      const r = await fetch(`report?run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
       ok = r.ok;
       text = await r.text();
     } catch (err) {
@@ -1426,7 +1426,7 @@
     if (polling) return;   // never overlap two polls
     polling = true;
     try {
-      const r = await fetch(`/events?since=${P.lastSeq}&run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
+      const r = await fetch(`events?since=${P.lastSeq}&run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
       if (!r.ok) {
         showSource(`FEED ERROR ${r.status}: ${upper(await r.text())}`);
         return;

@@ -20,7 +20,7 @@
     if (name === 'coup' || frames[name]) continue;
     const f = document.createElement('div');
     f.className = 'frame';
-    f.style.backgroundImage = `url("/archive/${name}.jpg")`;
+    f.style.backgroundImage = `url("archive/${name}.jpg")`;
     $('frames').appendChild(f);
     frames[name] = f;
   }
@@ -36,7 +36,7 @@
   function finish() {
     if (done) return;
     done = true;
-    location.href = `/?run=${encodeURIComponent(run)}`;
+    location.href = `./?run=${encodeURIComponent(run)}`;
   }
 
   $('plate').classList.add('on');

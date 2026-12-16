@@ -4,8 +4,8 @@
 (() => {
   'use strict';
   let current = {};
-  const ready = fetch('/org', { cache: 'no-store' })
-    .then((r) => { if (!r.ok) throw new Error(`/org answered ${r.status}`); return r.json(); })
+  const ready = fetch('org', { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error(`org answered ${r.status}`); return r.json(); })
     .then((t) => { current = t; })
     .catch((err) => console.warn(`Titles fallback: showing the titles saved in the recording (${err.message}).`));
   window.cybersynTitles = {

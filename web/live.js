@@ -31,7 +31,7 @@
     show('STARTING A LIVE RUN ON NOVITA…', 'pending');
     let r;
     try {
-      r = await fetch('/live/start', { method: 'POST', headers: { 'X-Cybersyn-Live': 'start' } });
+      r = await fetch('live/start', { method: 'POST', headers: { 'X-Cybersyn-Live': 'start' } });
     } catch (err) {
       mark('idle');
       show(`LIVE RUN NOT STARTED: ${err.message}`, 'bad');
@@ -49,7 +49,7 @@
   });
 
   async function status() {
-    const r = await fetch('/live/status', { cache: 'no-store' });
+    const r = await fetch('live/status', { cache: 'no-store' });
     if (!r.ok) throw new Error(`status ${r.status}`);
     return r.json();
   }

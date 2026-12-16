@@ -304,7 +304,7 @@
 
   async function poll() {
     try {
-      const r = await fetch(`/events?since=${lastSeq}&run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
+      const r = await fetch(`events?since=${lastSeq}&run=${encodeURIComponent(RUN)}`, { cache: 'no-store' });
       if (!r.ok) { $('status').textContent = `Feed error ${r.status}: ${await r.text()}`; return; }
       const batch = await r.json();
       const fresh = (Array.isArray(batch) ? batch : []).filter((e) => e && typeof e.seq === 'number' && e.seq > lastSeq);

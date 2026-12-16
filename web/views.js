@@ -4,9 +4,9 @@
 (() => {
   'use strict';
   const VIEWS = [
-    { id: 'map', path: '/iso.html', label: 'MAP' },
-    { id: 'graph', path: '/graph.html', label: 'GRAPH' },
-    { id: 'plain', path: '/plain.html', label: 'PLAIN' },
+    { id: 'map', path: 'iso.html', label: 'MAP' },
+    { id: 'graph', path: 'graph.html', label: 'GRAPH' },
+    { id: 'plain', path: 'plain.html', label: 'PLAIN' },
   ];
   const asked = new URLSearchParams(location.search).get('run') || '';
   const run = /^[a-z0-9_-]{1,40}$/.test(asked) ? asked : 'demo';
