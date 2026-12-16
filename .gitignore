@@ -7,7 +7,8 @@ __pycache__/
 .cognee_system/
 .data_storage/
 .cognee/
-runs/
+runs/*
+!runs/demo/
 tapes/
 *.log
 .DS_Store
