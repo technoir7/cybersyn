@@ -1,6 +1,9 @@
 /* The frame fit.js sizes: without it, --vw and --vh are the window's own units. */
-:root { --vw: 1vw; --vh: 1vh; --app-w: 100vw; --app-h: 100vh; --app-y: 0px; }
+:root { --vw: 1vw; --vh: 1vh; --app-w: 100vw; --app-h: 100vh; --app-x: 0px; --app-y: 0px; --app-k: 1; }
+html.framed { overflow: hidden; }
 html.framed, html.framed body { background-color: #000; }
-/* A transform makes the body the box that fixed elements (the desk, overlays, badges) pin to. */
-html.framed body { position: relative; width: var(--app-w); height: var(--app-h); margin: var(--app-y) auto 0;
-  overflow: hidden; transform: translateZ(0); }
+/* A transform makes the body the box that fixed elements (the desk, overlays, badges) pin to;
+   the scale shrinks a 1920 px layout to the window (see fit.js). */
+html.framed body { position: absolute; left: var(--app-x); top: var(--app-y); margin: 0;
+  width: var(--app-w); height: var(--app-h); overflow: hidden;
+  transform-origin: 0 0; transform: scale(var(--app-k)); }

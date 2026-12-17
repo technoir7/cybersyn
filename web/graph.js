@@ -203,7 +203,8 @@
   }
 
   function layout() {
-    const box = graph.getBoundingClientRect();
+    // The layout size, not the on-screen one: fit.js may shrink the whole page with a transform.
+    const box = { width: graph.clientWidth, height: graph.clientHeight };
     geo.W = Math.max(320, Math.round(box.width));
     geo.H = Math.max(240, Math.round(box.height));
     graph.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
