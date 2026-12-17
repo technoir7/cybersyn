@@ -1,0 +1,104 @@
+/* The phone layout, on every view: fit.js sets html.phone on a phone or any upright or short window.
+   The desk becomes one column that scrolls, at the window's own size. The map and the memory graph
+   keep the width they were drawn for and pan sideways, so their labels stay readable; everything
+   else stacks under them. Without html.phone this file changes nothing. */
+
+html.phone { --fs: 13.5px; --desk-h: 52px; --map-h: clamp(300px, 56svh, 480px); }
+html.phone, html.phone body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+html.phone #stage { position: static; }
+html.phone body.has-desk #room, html.phone #room {
+  height: auto; width: auto; display: flex; flex-direction: column;
+  padding-bottom: calc(var(--desk-h) + 0.6em);
+}
+html.phone body.has-desk[data-view] #foot { display: none; }
+html.phone .panel {
+  position: fixed; inset: 0.5em 0.5em calc(var(--desk-h) + 0.5em); width: auto; margin: 0; z-index: 30;
+  overflow-y: auto;
+}
+html.phone .scroll { overflow-y: auto; }
+
+/* ---- the desk: one row of push buttons that scrolls sideways; dials and lamps stay on the big screen */
+html.phone #desk { font-size: 11px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 6px; padding: 0 8px; }
+html.phone #desk::-webkit-scrollbar { display: none; }
+html.phone #desk :is(.d-plate, .d-dial, .d-lamps, .d-views) { display: none; }
+html.phone #desk .d-caps { flex: none; gap: 6px; }
+html.phone #desk .d-cap { padding: 0.9em 0.7em; }
+
+/* ---- overlays: full width, smaller type */
+html.phone #ov-boot:not(.pinned) { inset: auto 0.6em calc(var(--desk-h) + 0.6em) 0.6em; width: auto; }
+html.phone .overlay { padding: 1em; gap: 0.8em; }
+html.phone .boot-banner, html.phone .meter { max-width: 100%; width: 100%; }
+html.phone .br-motto { font-size: 1.5em; letter-spacing: 0.1em; }
+html.phone .br-stamp { font-size: 2.3em; }
+html.phone :is(.fin-line1, .fin-line2) { font-size: 1.2em; }
+html.phone :is(.boot-motto, .fin-motto) { font-size: 1em; letter-spacing: 0.15em; }
+html.phone .finale .boards { grid-template-columns: 1fr; width: 100%; gap: 0.8em; }
+html.phone .report { padding: 1em; overflow-y: auto; }
+html.phone .approval { left: 0.6em; right: 0.6em; top: auto; bottom: calc(var(--desk-h) + 0.6em); width: auto; }
+html.phone .note { bottom: calc(var(--desk-h) + 0.6em); max-width: calc(100% - 1.2em); }
+
+/* ---- MAP */
+html.phone body[data-view="map"] #hdr { flex-wrap: wrap; gap: 0.5em 0.8em; padding: 0.5em 0.7em; }
+html.phone body[data-view="map"] #hdr::after { display: none; }
+html.phone body[data-view="map"] #hdr h1 { font-size: 1.5em; }
+html.phone body[data-view="map"] .time { width: auto; height: 2.3em; margin-left: auto; padding: 0 0.7em; gap: 0.8em; font-size: 1.1em; }
+html.phone body[data-view="map"] #clock { padding-left: 0.8em; }
+html.phone body[data-view="map"] #ticker { order: 3; flex: 1 0 100%; height: auto; min-height: 3.4em; padding: 0.45em 0.7em; }
+html.phone body[data-view="map"] .iso-views { order: 4; }
+html.phone body[data-view="map"] #body { display: flex; flex-direction: column; }
+html.phone #mapwrap { order: 1; height: var(--map-h); flex: none; }
+html.phone #mappan { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+html.phone #mappan::-webkit-scrollbar { display: none; }
+html.phone #map { width: max(100%, calc(var(--map-h) * 1200 / 670)); }
+/* The block names, drawn for a full-width map, grow around their own anchor to stay legible. */
+html.phone #map .block-label > * { transform: scale(1.25); }
+html.phone #mapwrap .location { display: none; }
+html.phone #mapwrap :is(#source, #mode) { font-size: .68em; }
+html.phone #mapwrap #source { max-width: calc(100% - 11em); }
+html.phone #mapwrap #banner { bottom: 3.8em; max-width: calc(100% - 1.5em); width: auto; }
+html.phone body[data-view="map"] .intercept { order: 2; flex-wrap: wrap; }
+html.phone body[data-view="map"] .portrait { width: 4.6em; height: 3.6em; flex: none; }
+html.phone body[data-view="map"] .transcript { flex: 1 1 0; }
+html.phone body[data-view="map"] :is(.r-body, #radio:empty::before) { -webkit-line-clamp: 5; }
+html.phone body[data-view="map"] .telemetry { flex: 1 0 100%; width: auto; }
+html.phone body[data-view="map"] #side { order: 3; display: flex; flex-direction: column; }
+html.phone body[data-view="map"] #side .scope { display: none; }
+html.phone #planners { grid-template: none / repeat(7, minmax(0, 1fr)); grid-auto-rows: auto; }
+html.phone #planners button { aspect-ratio: 1; }
+
+/* ---- GRAPH */
+html.phone body[data-view="graph"] #hdr { flex-wrap: wrap; gap: 0.4em 1em; }
+html.phone body[data-view="graph"] #hdr .title-block { flex: 1 0 100%; }
+html.phone body[data-view="graph"] #hdr h1 { font-size: 1.2em; }
+html.phone body[data-view="graph"] #hdr .plate { display: none; }
+html.phone body[data-view="graph"] .clock { margin-left: auto; min-width: 0; font-size: 1.2em; }
+html.phone #counters { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.phone #counters .tile .val { font-size: 1.6em; }
+html.phone body[data-view="graph"] #body { display: flex; flex-direction: column; }
+html.phone #graphbar { flex-wrap: wrap; white-space: normal; gap: 0.2em 1em; }
+html.phone #graphbar .legend { margin-left: 0; }
+html.phone #graphwrap { height: clamp(380px, 62svh, 560px); }
+html.phone #graphpan { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+html.phone #graphpan::-webkit-scrollbar { display: none; }
+/* graph.js lays the graph out to the width it is given: give it room for 26 seats in a row. */
+html.phone #graph { position: relative; width: 860px; height: 100%; }
+html.phone .slip { right: 0.5em; left: 0.5em; width: auto; bottom: 0.5em; }
+html.phone .memcard { width: min(64%, 17em); max-height: 46%; font-size: .72em; }
+html.phone #logcol { max-height: 34em; }
+html.phone body[data-view="graph"] #ticker { white-space: normal; }
+
+/* ---- PLAIN */
+html.phone body[data-view="plain"], html.phone body.has-desk[data-view="plain"] {
+  display: block; height: auto; font-size: 14px; border-radius: 0; padding-bottom: calc(var(--desk-h) + 0.6em);
+}
+html.phone body[data-view="plain"]::after { border-radius: 0; }
+html.phone body[data-view="plain"] main::before { display: none; }
+html.phone body[data-view="plain"] header { flex-wrap: wrap; gap: 0.6em; padding: 0.7em 0.9em 0.6em; }
+html.phone body[data-view="plain"] h1 { flex: 1 0 100%; }
+html.phone body[data-view="plain"] #parts { margin-left: 0; flex-wrap: wrap; }
+html.phone body[data-view="plain"] main { display: flex; flex-direction: column; }
+html.phone body[data-view="plain"] main section { overflow: visible; border-right: 0; border-bottom: 1px dashed rgba(79, 207, 106, 0.45); padding: 0.8em 0.9em 1em; }
+html.phone body[data-view="plain"] main section:last-child { order: -1; }
+html.phone body[data-view="plain"] ol { padding-left: 2.2em; }
+html.phone body[data-view="plain"] footer span:last-child { display: none; }
+html.phone .card:has(.seal) { padding-right: 4.6em; }

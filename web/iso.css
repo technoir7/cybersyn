@@ -311,7 +311,8 @@ kbd {
 #map .stamp.stop { color: #e5ab56; }
 #map .stamp rect { stroke: currentColor; stroke-width: 3; fill: #150f0ef5; }
 #map .stamp-text { fill: currentColor; font: bold 16px var(--num); }
-#mapwrap > div, #acttag {
+#mappan { position: absolute; inset: 0; }
+#mapwrap > div:not(#mappan), #acttag {
   position: absolute; z-index: 2; font-size: .85em; color: #cad3ca;
   padding: .52em .85em; background: #0b1014de; border: 1px solid #515953;
   letter-spacing: .07em; pointer-events: none;

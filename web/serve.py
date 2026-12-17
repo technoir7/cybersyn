@@ -73,6 +73,7 @@ STATIC_FILES = {
     "/archive/exchange-board.jpg": ("archive/exchange-board.jpg", "image/jpeg"),
     "/fit.css": ("fit.css", "text/css; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
+    "/phone.css": ("phone.css", "text/css; charset=utf-8"),
 }
 # The page makes no outside requests; the policy makes that a rule, not a habit.
 CSP = (

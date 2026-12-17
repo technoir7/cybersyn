@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -125,9 +126,18 @@ def test_report_pending_until_the_file_exists(roots):
 
 def test_only_whitelisted_page_files_are_served(roots):
     for path in ("/", "/index.html", "/iso.html", "/graph.html", "/graph.js", "/plain.html", "/plain.css",
-                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/titles.js", "/history.html", "/history.css", "/history.js", "/archive/telex-bank.jpg", "/archive/teletype.jpg", "/archive/computer-room.jpg", "/archive/keypunch.jpg", "/archive/document-room.jpg", "/archive/exchange-board.jpg", "/fit.css", "/fit.js", "/warroom.css", "/warroom.js"):
+                 "/plain.js", "/views.css", "/views.js", "/live.js", "/desk.css", "/desk.js", "/titles.js", "/history.html", "/history.css", "/history.js", "/archive/telex-bank.jpg", "/archive/teletype.jpg", "/archive/computer-room.jpg", "/archive/keypunch.jpg", "/archive/document-room.jpg", "/archive/exchange-board.jpg", "/fit.css", "/fit.js", "/phone.css", "/warroom.css", "/warroom.js"):
         assert get(path, roots)[0] == 200
     assert get("/nope.html", roots)[0] == 404
+
+
+def test_every_file_a_page_links_is_served():
+    pages = [name for name, _ in serve.STATIC_FILES.values() if name.endswith(".html")]
+    served = {name for name, _ in serve.STATIC_FILES.values()}
+    for page in pages:
+        html = (serve.WEB_ROOT / page).read_text(encoding="utf-8")
+        for ref in re.findall(r'(?:href|src)="([^"#:?]+)"', html):
+            assert ref in served, f"{page} links {ref}, which the server does not serve"
 
 
 def test_server_binds_to_loopback_only():
