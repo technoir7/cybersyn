@@ -1,9 +1,9 @@
 /* The phone layout, on every view: fit.js sets html.phone on a phone or any upright or short window.
    The desk becomes one column that scrolls, at the window's own size. The map and the memory graph
-   keep the width they were drawn for and pan sideways, so their labels stay readable; everything
-   else stacks under them. Without html.phone this file changes nothing. */
+   fit the width (graph.js has its own upright arrangement); everything else stacks under them.
+   Without html.phone this file changes nothing. */
 
-html.phone { --fs: 13.5px; --desk-h: 52px; --map-h: clamp(300px, 56svh, 480px); }
+html.phone { --fs: 13.5px; --desk-h: 52px; }
 html.phone, html.phone body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
 html.phone #stage { position: static; }
 html.phone body.has-desk #room, html.phone #room {
@@ -46,16 +46,16 @@ html.phone body[data-view="map"] #clock { padding-left: 0.8em; }
 html.phone body[data-view="map"] #ticker { order: 3; flex: 1 0 100%; height: auto; min-height: 3.4em; padding: 0.45em 0.7em; }
 html.phone body[data-view="map"] .iso-views { order: 4; }
 html.phone body[data-view="map"] #body { display: flex; flex-direction: column; }
-html.phone #mapwrap { order: 1; height: var(--map-h); flex: none; }
-html.phone #mappan { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
-html.phone #mappan::-webkit-scrollbar { display: none; }
-html.phone #map { width: max(100%, calc(var(--map-h) * 1200 / 670)); }
-/* The block names, drawn for a full-width map, grow around their own anchor to stay legible. */
-html.phone #map .block-label > * { transform: scale(1.25); }
+/* The whole map at the screen's width, with the replay note and the speed under it, not over it. */
+html.phone #mapwrap { order: 1; height: auto; flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; }
+html.phone #mapframe { position: relative; flex: 1 0 100%; aspect-ratio: 1200 / 670; }
+/* The block names, drawn for a desk-sized map, grow around their own anchor to stay legible. */
+html.phone #map .block-label > * { transform: scale(2.1); }
 html.phone #mapwrap .location { display: none; }
-html.phone #mapwrap :is(#source, #mode) { font-size: .68em; }
-html.phone #mapwrap #source { max-width: calc(100% - 11em); }
-html.phone #mapwrap #banner { bottom: 3.8em; max-width: calc(100% - 1.5em); width: auto; }
+html.phone #mapwrap :is(#source, #mode) { position: static; border: 0; background: none; font-size: .72em; padding: .5em .7em; }
+html.phone #mapwrap #source { max-width: none; flex: 1 1 0; }
+html.phone #mapwrap #banner { top: 50%; bottom: auto; transform: translate(-50%, -50%); max-width: calc(100% - 1.5em); width: auto; font-size: .85em; }
+html.phone #ov-boot:not(.pinned) { font-size: .6em; }
 html.phone body[data-view="map"] .intercept { order: 2; flex-wrap: wrap; }
 html.phone body[data-view="map"] .portrait { width: 4.6em; height: 3.6em; flex: none; }
 html.phone body[data-view="map"] .transcript { flex: 1 1 0; }
@@ -77,11 +77,9 @@ html.phone #counters .tile .val { font-size: 1.6em; }
 html.phone body[data-view="graph"] #body { display: flex; flex-direction: column; }
 html.phone #graphbar { flex-wrap: wrap; white-space: normal; gap: 0.2em 1em; }
 html.phone #graphbar .legend { margin-left: 0; }
-html.phone #graphwrap { height: clamp(380px, 62svh, 560px); }
-html.phone #graphpan { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
-html.phone #graphpan::-webkit-scrollbar { display: none; }
-/* graph.js lays the graph out to the width it is given: give it room for 26 seats in a row. */
-html.phone #graph { position: relative; width: 860px; height: 100%; }
+/* graph.js lays the graph out to the box it is given, and an upright box gets its tall arrangement. */
+html.phone #graphwrap { height: max(300px, 85svh); }
+@media (orientation: portrait) { html.phone #graphwrap { height: auto; aspect-ratio: 10 / 17; } }
 html.phone .slip { right: 0.5em; left: 0.5em; width: auto; bottom: 0.5em; }
 html.phone .memcard { width: min(64%, 17em); max-height: 46%; font-size: .72em; }
 html.phone #logcol { max-height: 34em; }

@@ -35,9 +35,4 @@
   }
   fit();
   addEventListener('resize', fit);
-  // On a phone the map is wider than the screen and pans sideways: start at its middle.
-  addEventListener('DOMContentLoaded', () => {
-    const pan = document.getElementById('mappan');
-    if (pan && root.classList.contains('phone')) pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
-  });
 })();

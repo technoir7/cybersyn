@@ -111,6 +111,20 @@
     build_history: { x: 0.58, y: 0.66, rx: 0.15, ry: 0.11, label: 'BUILD HISTORY', sub: 'OUR DECISION CHECKPOINTS · ENTIRE' },
     network: { x: 0.915, y: 0.6, rx: 0.06, ry: 0.15, label: 'NETWORK', sub: 'INTERCEPTED · WALLED OFF' },
   };
+  // An upright box (a phone) gets a tall arrangement: VESPER's side across the top behind the
+  // fence, the datasets in two columns, the seats in three rows. Same fractions of the box.
+  const TALL = {
+    network: { x: 0.64, y: 0.1, rx: 0.28, ry: 0.05 },
+    owner_records: { x: 0.26, y: 0.31, rx: 0.2, ry: 0.055 },
+    internal_notes: { x: 0.74, y: 0.31, rx: 0.2, ry: 0.055 },
+    outside_intake: { x: 0.26, y: 0.5, rx: 0.2, ry: 0.055 },
+    counterintel: { x: 0.74, y: 0.5, rx: 0.2, ry: 0.055 },
+    build_history: { x: 0.5, y: 0.69, rx: 0.3, ry: 0.055 },
+  };
+  const TALL_SEAT_ROWS = 3;
+  const TALL_FENCE_Y = 0.18;
+  const VESPER_NAME = 'VESPER · EXISTENCE UNCONFIRMED';
+  const EMPTY_NOTE = 'THE ARCHIVE IS EMPTY · NOTHING FILED OR RECALLED YET';
   const DATASETS = Object.keys(CLUSTERS);
   const clusterOf = (d) => (CLUSTERS[d] ? d : 'internal_notes');
   // Short names for the strip; the full title is in each cell's tooltip.
@@ -123,7 +137,8 @@
     counterintel: 'C-INT', coordination: 'COORD',
   };
   const shortName = (id, title) => SHORT[id] || upper(title || id).replace(/[^A-Z0-9 ]/g, '').split(' ').filter(Boolean).pop().slice(0, 6);
-  const geo = { W: 1200, H: 640, stripTop: 560, cell: 40 };
+  const geo = { W: 1200, H: 640, stripTop: 560, cell: 40, cols: 26, tall: false };
+  const place = (d) => (geo.tall ? TALL[d] : CLUSTERS[d]);
   const layers = {};
 
   function freshMemory() {
@@ -151,9 +166,7 @@
     sv('use', { href: '#vesper' }, fig);
     layers.vesper = fig;
     layers.vesperName = sv('text', { class: 'vesper-name', 'text-anchor': 'middle' }, layers.frames);
-    layers.vesperName.textContent = 'VESPER · EXISTENCE UNCONFIRMED';
     layers.empty = sv('text', { class: 'g-empty', 'text-anchor': 'middle' }, layers.frames);
-    layers.empty.textContent = 'THE ARCHIVE IS EMPTY · NOTHING FILED OR RECALLED YET';
   }
 
   function buildStrip(org) {
@@ -181,13 +194,18 @@
     S.seatOrder = order.map((s) => s.id);
   }
 
+  function seatCell(i) {
+    const row = Math.floor(i / geo.cols);
+    return { x: geo.x0 + geo.cell * (i % geo.cols), y: geo.stripTop + row * (geo.stripH + 4) };
+  }
   function seatXY(id) {
     const s = S.seats.get(id);
     if (!s) return null;
-    return { x: geo.x0 + geo.cell * (s.i + 0.5), y: geo.stripTop };
+    const c = seatCell(s.i);
+    return { x: c.x + geo.cell / 2, y: c.y };
   }
   function recXY(rec) {
-    const c = CLUSTERS[rec.cluster];
+    const c = place(rec.cluster);
     const i = rec.slot;
     const cx = c.x * geo.W, cy = c.y * geo.H;
     const rx = c.rx * geo.W, ry = c.ry * geo.H * 0.78;
@@ -197,7 +215,7 @@
     return { x: cx + rx * k * Math.cos(a) * 0.92, y: cy + 8 + ry * k * Math.sin(a) * 0.92 };
   }
   function anchorXY(id) {
-    if (id === 'vesper') return { x: (BORDER_X + 0.085) * geo.W, y: 0.17 * geo.H };
+    if (id === 'vesper') return geo.tall ? { x: 0.13 * geo.W, y: 0.09 * geo.H } : { x: (BORDER_X + 0.085) * geo.W, y: 0.17 * geo.H };
     const rec = S.mem.records.get(id);
     return rec ? recXY(rec) : seatXY(id);
   }
@@ -208,15 +226,19 @@
     geo.W = Math.max(320, Math.round(box.width));
     geo.H = Math.max(240, Math.round(box.height));
     graph.setAttribute('viewBox', `0 0 ${geo.W} ${geo.H}`);
+    geo.tall = geo.W < geo.H;
     const n = Math.max(1, (S.seatOrder || []).length);
-    geo.cell = Math.min(64, (geo.W - 16) / n);
-    geo.x0 = (geo.W - geo.cell * n) / 2;
-    geo.stripH = clamp(geo.H * 0.1, 40, 72);
-    geo.stripTop = geo.H - geo.stripH - 4;
-    geo.font = clamp(geo.W / 95, 9, 15);
+    geo.cols = geo.tall ? Math.ceil(n / TALL_SEAT_ROWS) : n;
+    const rows = Math.ceil(n / geo.cols);
+    geo.cell = Math.min(64, (geo.W - 16) / geo.cols);
+    geo.x0 = (geo.W - geo.cell * geo.cols) / 2;
+    geo.stripH = geo.tall ? clamp(geo.H * 0.05, 30, 40) : clamp(geo.H * 0.1, 40, 72);
+    geo.stripTop = geo.H - rows * (geo.stripH + 4);
+    geo.font = geo.tall ? clamp(geo.W / 40, 9, 12) : clamp(geo.W / 95, 9, 15);
     graph.style.setProperty('--gf', `${geo.font}px`);
     for (const d of DATASETS) {
-      const c = CLUSTERS[d], f = layers.frameEls[d];
+      const c = place(d), f = layers.frameEls[d];
+      f.sub.style.display = geo.tall ? 'none' : '';   // no room for the trust line in a column
       const cx = c.x * geo.W, cy = c.y * geo.H, rx = c.rx * geo.W, ry = c.ry * geo.H;
       f.shape.setAttribute('cx', cx); f.shape.setAttribute('cy', cy + 6);
       f.shape.setAttribute('rx', rx); f.shape.setAttribute('ry', ry);
@@ -224,22 +246,31 @@
       f.sub.setAttribute('x', cx); f.sub.setAttribute('y', cy - ry - geo.font * 0.45);
       f.count.setAttribute('x', cx); f.count.setAttribute('y', cy + ry + geo.font * 1.2);
     }
-    const bx = BORDER_X * geo.W;
-    layers.fence.setAttribute('d', `M${bx} 0 V${geo.stripTop - 10}`);
-    layers.fenceLabel.setAttribute('x', bx + 8);
-    layers.fenceLabel.setAttribute('y', geo.font * 1.3);
+    if (geo.tall) {
+      const fy = TALL_FENCE_Y * geo.H;
+      layers.fence.setAttribute('d', `M0 ${fy} H${geo.W}`);
+      layers.fenceLabel.setAttribute('x', 8);
+      layers.fenceLabel.setAttribute('y', fy + geo.font * 1.2);
+    } else {
+      const bx = BORDER_X * geo.W;
+      layers.fence.setAttribute('d', `M${bx} 0 V${geo.stripTop - 10}`);
+      layers.fenceLabel.setAttribute('x', bx + 8);
+      layers.fenceLabel.setAttribute('y', geo.font * 1.3);
+    }
+    layers.vesperName.textContent = geo.tall ? 'VESPER' : VESPER_NAME;
+    layers.empty.textContent = geo.tall ? 'THE ARCHIVE IS EMPTY' : EMPTY_NOTE;
     const v = anchorXY('vesper');
-    const vh = clamp(geo.H * 0.13, 40, 96);
+    const vh = geo.tall ? clamp(geo.H * 0.085, 34, 64) : clamp(geo.H * 0.13, 40, 96);
     layers.vesper.setAttribute('x', v.x - vh * 0.4); layers.vesper.setAttribute('y', v.y - vh * 0.55);
     layers.vesper.setAttribute('width', vh * 0.8); layers.vesper.setAttribute('height', vh);
     layers.vesperName.setAttribute('x', v.x); layers.vesperName.setAttribute('y', v.y + vh * 0.58);
-    layers.empty.setAttribute('x', 0.41 * geo.W); layers.empty.setAttribute('y', 0.5 * geo.H);
+    layers.empty.setAttribute('x', (geo.tall ? 0.5 : 0.41) * geo.W); layers.empty.setAttribute('y', (geo.tall ? 0.42 : 0.5) * geo.H);
     for (const s of S.seats.values()) {
-      const x = geo.x0 + geo.cell * s.i;
-      s.box.setAttribute('x', x + 1); s.box.setAttribute('y', geo.stripTop);
+      const { x, y } = seatCell(s.i);
+      s.box.setAttribute('x', x + 1); s.box.setAttribute('y', y);
       s.box.setAttribute('width', geo.cell - 2); s.box.setAttribute('height', geo.stripH);
-      s.name.setAttribute('x', x + geo.cell / 2); s.name.setAttribute('y', geo.stripTop + geo.stripH * 0.45);
-      s.tag.setAttribute('x', x + geo.cell / 2); s.tag.setAttribute('y', geo.stripTop + geo.stripH * 0.82);
+      s.name.setAttribute('x', x + geo.cell / 2); s.name.setAttribute('y', y + geo.stripH * 0.45);
+      s.tag.setAttribute('x', x + geo.cell / 2); s.tag.setAttribute('y', y + geo.stripH * 0.82);
     }
     for (const rec of S.mem.records.values()) placeRecord(rec);
     for (const t of S.mem.traces) for (const l of t.links) drawLink(l);
@@ -714,7 +745,7 @@
     const p = seatXY(seatId);
     const frac = p ? p.x / geo.W : 0.5;
     card.style.left = `${clamp(frac * 100 - 14, 1, 62)}%`;
-    card.style.bottom = `${geo.stripH + 14}px`;
+    card.style.bottom = `${geo.H - geo.stripTop + 10}px`;
     card.hidden = false;
     after(6, () => { card.hidden = true; });
     if (attackId) {
